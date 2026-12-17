@@ -34,21 +34,21 @@ Marking a frame
 Key                Action
 =================  ===========================================================
 Space (hold)       Hold when the cue ball is struck, release when the table is
-                   ready: the shot clock resets and the other player comes to
-                   the table. Holds under 0.5 s are ignored as accidental
-                   taps. The first hold is the break-off and starts the frame
-                   clock.
-← / →              Bring the left or right player to the table, e.g. back after
-                   a pot. Before the break-off this picks who breaks. Blue
-                   ball: select winner.
+                   ready: the shot clock resets and, unless the shot was a pot,
+                   the other player comes to the table. Holds under 0.5 s are
+                   ignored as accidental taps. The first hold is the break-off
+                   and starts the frame clock.
+← / →              Bring the left or right player to the table. Before the
+                   break-off this picks who breaks. Blue ball: select winner.
 ↑ / ↓              Add or remove a point for the player at the table.
 1 – 7              Add that many points for the player at the table.
 F                  Foul on the last shot: both clocks stop, 4 points for the
                    other player. Adjust and confirm as for a time foul.
 T                  Time foul. Starts by itself when the shot clock runs out:
-                   +5 blinks in yellow below the opponent's score. ↑ / ↓ adjust it (5 to 7, for the value of
-                   the ball on), any other key confirms, Esc cancels. The
-                   opponent then comes to the table with ball in hand.
+                   +5 blinks in yellow below the opponent's score.
+                   ↑ / ↓ adjust it (5 to 7, for the value of the ball on), any
+                   other key confirms, Esc cancels. The opponent then comes to
+                   the table with ball in hand.
 Enter              After time up: end the frame. Blue ball: confirm winner.
 Z / Y              Undo / redo scores and turns. The clocks are never rewound.
 P                  Pause / resume both clocks.
@@ -60,13 +60,12 @@ Esc                Menu: pause, set frame clock, end frame now, new match,
 ?                  Key help.
 =================  ===========================================================
 
-After a pot, bring the same player back with ← or → and enter the points. The
-points can also be entered before releasing Space.
+Enter the points of a pot either while holding Space or after releasing it. They
+go to the player who played the shot, who stays at the table.
 
-After a foul, press ``F`` at once, even while still holding Space, or just give
-the incoming player points (e.g. ``6``) before they play. Both clocks stop and
-the penalty blinks in yellow below that player's score. ↑ / ↓ adjust it, any other
-key confirms, Esc cancels. The clocks then resume with a full shot clock, and
+After a foul, press ``F`` at once, even while still holding Space. Both clocks
+stop and the penalty blinks in yellow below the other player's score. ↑ / ↓
+adjust it, any other key confirms, Esc cancels. The clocks then resume with a full shot clock, and
 the board shows *ball in hand* until the next shot.
 
 A frame in progress is saved in the browser and restored on reload.

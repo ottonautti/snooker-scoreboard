@@ -12,12 +12,12 @@
 // Balls are not tracked: the marker is also the referee, respots the balls and
 // enters the points one at a time for the selected striker.
 //
-// Resetting the shot clock passes the turn. After a pot the marker selects the
-// same player again, which continues their turn.
+// Resetting the shot clock passes the turn, unless the striker scored with the
+// shot. Points entered just after that are a pot too: they go to the player who
+// played the shot, who stays at the table.
 //
-// Fouls are not entered as such. The marker gives the incoming player the
-// penalty points before they play: points for a player who did not play the
-// last shot are foul points, and every foul gives ball in hand.
+// A foul brings the other player to the table with the penalty and ball in
+// hand.
 
 export type Phase = 'ready' | 'play' | 'tie' | 'over';
 
@@ -31,6 +31,10 @@ export class Match {
   last_shooter: number = -1;
   // Has the striker played a shot this turn?
   shot_in_turn: boolean = false;
+  // Net points scored with the last shot.
+  shot_points: number = 0;
+  // The turn was passed by resetting the shot clock, and nothing since.
+  turn_passed: boolean = false;
   // Net points the striker received before their first shot of the turn.
   foul_points: number = 0;
   // Striker has ball in hand after a foul, until they play.
@@ -82,6 +86,8 @@ export class Match {
   // The striker played a shot; ball in hand, if any, has been used.
   shot_played(): void {
     this.last_shooter = this.striker;
+    this.shot_points = 0;
+    this.turn_passed = false;
     this.shot_in_turn = true;
     this.ball_in_hand = false;
   }
@@ -93,6 +99,7 @@ export class Match {
   set_striker(pid: number): void {
     console.assert(this.can_set_striker(pid));
     this.striker = pid;
+    this.turn_passed = false;
     // Before the break-off, this changes who breaks.
     if (this.phase === 'ready')
       this.breaker = pid;
@@ -100,6 +107,24 @@ export class Match {
     this.shot_in_turn = this.last_shooter === pid;
     this.foul_points = 0;
     this.ball_in_hand = false;
+  }
+
+  // Table ready after a shot: the other player's turn, unless it was a pot.
+  can_pass_turn(): boolean {
+    return this.phase === 'play' && this.shot_points <= 0;
+  }
+
+  pass_turn(): void {
+    console.assert(this.can_pass_turn());
+    this.set_striker(this.opponent);
+    this.turn_passed = true;
+  }
+
+  // Pot entered after the turn was passed: back to the player who shot.
+  late_pot(points: number): void {
+    console.assert(this.turn_passed);
+    this.set_striker(this.last_shooter);
+    this.add(points);
   }
 
   can_add(delta: number): boolean {
@@ -111,7 +136,9 @@ export class Match {
   add(delta: number): void {
     console.assert(this.can_add(delta));
     this.scores[this.striker] += delta;
-    if (!this.shot_in_turn) {
+    if (this.shot_in_turn) {
+      this.shot_points += delta;
+    } else {
       this.foul_points += delta;
       this.ball_in_hand = this.foul_points > 0;
     }
@@ -135,6 +162,7 @@ export class Match {
     if (pid !== this.striker)
       this.set_striker(pid);
     this.shot_in_turn = false;
+    this.turn_passed = false;
     this.add(points);
   }
 

@@ -282,9 +282,14 @@ export class Controller {
     return true;
   }
 
-  // Points for a player who comes to the table after the other one's shot are
-  // a foul, any others are added as they are.
+  // Points right after the turn was passed are a pot by the player who shot.
+  // If the marker selected the incoming player by hand, they are a foul.
   private enter_points(points: number, now: number): boolean {
+    if (this.match.phase === 'play' && this.match.turn_passed) {
+      this.push();
+      this.match.late_pot(points);
+      return true;
+    }
     if (this.match.incoming)
       return this.start_foul(now, points);
     return this.add_points(points);
@@ -334,7 +339,8 @@ export class Controller {
     return true;
   }
 
-  // Shot button released: table ready, reset the shot clock and pass the turn.
+  // Shot button released: table ready, reset the shot clock and pass the turn,
+  // unless the shot was a pot.
   // A release soon after the press was an accidental tap: go back to where we
   // were. After time up there is no next shot, so the striker stays.
   shot_up(now: number): boolean {
@@ -348,8 +354,10 @@ export class Controller {
       return true;
     }
     this.clocks.shot_release(now);
-    if (this.clocks.shot_state === 'counting')
-      this.set_striker(this.match.opponent);
+    if (this.clocks.shot_state === 'counting' && this.match.can_pass_turn()) {
+      this.push();
+      this.match.pass_turn();
+    }
     return true;
   }
 

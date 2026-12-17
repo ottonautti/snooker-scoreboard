@@ -31,8 +31,8 @@ for (let n = 1; n <= MAX_ADD_POINTS; n++)
 
 // For the key strip on the board (short) and the help screen.
 export const KEY_HELP: { label: string, short: string, help: string }[] = [
-  { label: 'Space', short: 'hold: shot, release: next player', help: 'Hold while the shot is played; release to reset the shot clock and switch player (taps under 0.5 s are ignored)' },
-  { label: '← / →', short: 'player', help: 'Left / right player to the table, e.g. back after a pot — before the break-off: who breaks — tie: select winner' },
+  { label: 'Space', short: 'hold: shot, release: next player if no pot', help: 'Hold while the shot is played; release to reset the shot clock and switch player, unless points were scored (taps under 0.5 s are ignored)' },
+  { label: '← / →', short: 'player', help: 'Left / right player to the table — before the break-off: who breaks — tie: select winner' },
   { label: '↑ / ↓', short: '±1', help: 'Striker +1 / −1' },
   { label: `1 – ${MAX_ADD_POINTS}`, short: 'add points', help: 'Striker + that many points' },
   { label: 'F', short: 'foul', help: 'Foul on the last shot: clocks stop, ↑ / ↓ adjust the penalty, any other key confirms, Esc cancels' },

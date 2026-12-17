@@ -91,10 +91,10 @@ describe('Controller', () => {
     expect(c.view(9 * S).striker).toBe(0);
   });
 
-  it('foul: points for the incoming player, ball in hand until they play', () => {
+  it('foul: ball in hand until they play', () => {
     const c = started();
     shot(c, 3 * S);
-    c.dispatch(Action.ADD_4, 6 * S);
+    c.dispatch(Action.FOUL, 6 * S);
     expect(c.view(6 * S).foul_title).toBe('Foul');
     c.dispatch(Action.ENTER, 6 * S);
     let v = c.view(6 * S);
@@ -115,6 +115,39 @@ describe('Controller', () => {
     c.dispatch(Action.UNDO, 11 * S);
     expect(c.view(11 * S).striker).toBe(1);
     expect(c.view(11 * S).shot_text).toBe('14');
+  });
+
+  it('a pot keeps the player at the table, entered before or after the release', () => {
+    const c = started();
+    c.dispatch(Action.SHOT_DOWN, 3 * S);
+    c.dispatch(Action.ADD_1, 4 * S);
+    c.dispatch(Action.SHOT_UP, 5 * S);
+    expect(c.view(5 * S).striker).toBe(0);
+    expect(c.view(5 * S).shot_text).toBe('15');
+
+    shot(c, 6 * S);
+    expect(c.view(8 * S).striker).toBe(1);
+    c.dispatch(Action.ADD_7, 9 * S);
+    let v = c.view(9 * S);
+    expect(v.striker).toBe(0);
+    expect(v.scores).toEqual([8, 0]);
+    expect(v.foul_title).toBe('');
+    expect(v.banner).toBe('');
+    expect(v.shot_text).toBe('14');
+    // One undo step
+    c.dispatch(Action.UNDO, 9 * S);
+    expect(c.view(9 * S).scores).toEqual([1, 0]);
+    expect(c.view(9 * S).striker).toBe(1);
+    c.dispatch(Action.REDO, 9 * S);
+
+    // The next miss passes the turn, also after a corrected mistake
+    c.dispatch(Action.SHOT_DOWN, 10 * S);
+    c.dispatch(Action.UP, 11 * S);
+    c.dispatch(Action.DOWN, 11 * S);
+    c.dispatch(Action.SHOT_UP, 12 * S);
+    v = c.view(12 * S);
+    expect(v.striker).toBe(1);
+    expect(v.scores).toEqual([8, 0]);
   });
 
   it('pot: points during the hold or after switching back are not a foul', () => {
@@ -235,7 +268,9 @@ describe('Controller', () => {
   it('a foul stops both clocks until confirmed, then a full shot clock', () => {
     const c = started();
     shot(c, 3 * S);                       // table ready at 5 s, Bob to the table
-    c.dispatch(Action.ADD_6, 7 * S);
+    c.dispatch(Action.FOUL, 7 * S);
+    c.dispatch(Action.UP, 8 * S);
+    c.dispatch(Action.UP, 8 * S);
     let v = c.view(MIN);
     expect(v.scores).toEqual([0, 0]);
     expect(v.foul_penalty).toBe(6);
