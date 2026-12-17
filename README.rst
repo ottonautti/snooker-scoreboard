@@ -34,11 +34,13 @@ Marking a frame
 Key                Action
 =================  ===========================================================
 Space (hold)       Hold when the cue ball is struck, release when the table is
-                   ready: the shot clock resets. Holds under 0.5 s are ignored
-                   as accidental taps. The first hold is the break-off and
-                   starts the frame clock.
-← / →              Bring the left or right player to the table. Before the
-                   break-off this picks who breaks. Blue ball: select winner.
+                   ready: the shot clock resets and the other player comes to
+                   the table. Holds under 0.5 s are ignored as accidental
+                   taps. The first hold is the break-off and starts the frame
+                   clock.
+← / →              Bring the left or right player to the table, e.g. back after
+                   a pot. Before the break-off this picks who breaks. Blue
+                   ball: select winner.
 ↑ / ↓              Add or remove a point for the player at the table.
 1 – 7              Add that many points for the player at the table.
 T                  Time foul: the board previews the opponent's score with a
@@ -52,10 +54,13 @@ Esc                Menu: pause, end frame now, new match, full screen.
 ?                  Key help.
 =================  ===========================================================
 
-Fouls are not entered as such: after a foul, select the other player and give
-them the penalty points (e.g. ``4``) before they play. Points given before a
-player's first shot of the turn are foul points, and the board shows *ball in
-hand* until the next shot.
+After a pot, bring the same player back with ← or → and enter the points. The
+points can also be entered before releasing Space.
+
+Fouls are not entered as such: releasing Space has already brought the other
+player to the table, so give them the penalty points (e.g. ``4``) before they
+play. Points for a player who did not play the last shot are foul points, and
+the board shows *ball in hand* until the next shot.
 
 A frame in progress is saved in the browser and restored on reload.
 

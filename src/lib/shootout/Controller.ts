@@ -258,8 +258,9 @@ export class Controller {
     return true;
   }
 
-  // Shot button released: table ready, reset the shot clock. A release soon
-  // after the press was an accidental tap: go back to where we were.
+  // Shot button released: table ready, reset the shot clock and pass the turn.
+  // A release soon after the press was an accidental tap: go back to where we
+  // were. After time up there is no next shot, so the striker stays.
   shot_up(now: number): boolean {
     const pending = this.pending_press;
     this.pending_press = null;
@@ -271,6 +272,8 @@ export class Controller {
       return true;
     }
     this.clocks.shot_release(now);
+    if (this.clocks.shot_state === 'counting')
+      this.set_striker(this.match.opponent);
     return true;
   }
 

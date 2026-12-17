@@ -29,8 +29,8 @@ for (let n = 1; n <= MAX_ADD_POINTS; n++)
 
 // For the help screen.
 export const KEY_HELP: { label: string, help: string }[] = [
-  { label: 'Space', help: 'Hold while the shot is played; release to reset the shot clock (taps under 0.5 s are ignored)' },
-  { label: '← / →', help: 'Left / right player to the table — before the break-off: who breaks — tie: select winner' },
+  { label: 'Space', help: 'Hold while the shot is played; release to reset the shot clock and switch player (taps under 0.5 s are ignored)' },
+  { label: '← / →', help: 'Left / right player to the table, e.g. back after a pot — before the break-off: who breaks — tie: select winner' },
   { label: '↑ / ↓', help: 'Striker +1 / −1' },
   { label: `1 – ${MAX_ADD_POINTS}`, help: 'Striker + that many points' },
   { label: 'T', help: 'Time foul: ↑ / ↓ adjust the penalty, any other key confirms, Esc cancels' },

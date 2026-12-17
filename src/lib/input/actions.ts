@@ -5,7 +5,7 @@
 // current phase of the frame.
 export enum Action {
   SHOT_DOWN = 'shot-down',     // hold: cue ball struck, balls running
-  SHOT_UP = 'shot-up',         // release: table ready, reset shot clock
+  SHOT_UP = 'shot-up',         // release: table ready, reset shot clock, pass turn
   LEFT = 'left',               // left player (1) to the table; tie: select left
   RIGHT = 'right',             // right player (2) to the table; tie: select right
   UP = 'up',                   // striker +1; time foul: penalty +1

@@ -12,10 +12,12 @@
 // Balls are not tracked: the marker is also the referee, respots the balls and
 // enters the points one at a time for the selected striker.
 //
-// Fouls are not entered as such. After a foul the marker selects the other
-// player and gives them the penalty points before they play: points scored by
-// a striker before their first shot are foul points, and every foul gives ball
-// in hand.
+// Resetting the shot clock passes the turn. After a pot the marker selects the
+// same player again, which continues their turn.
+//
+// Fouls are not entered as such. The marker gives the incoming player the
+// penalty points before they play: points for a player who did not play the
+// last shot are foul points, and every foul gives ball in hand.
 
 import { TIME_FOUL_POINTS } from './rules.ts';
 
@@ -27,7 +29,9 @@ export class Match {
   breaker: number = 0;
   striker: number = 0;
   phase: Phase = 'ready';
-  // Has the striker played a shot since coming to the table?
+  // Who played the last shot, -1 before the break-off.
+  last_shooter: number = -1;
+  // Has the striker played a shot this turn?
   shot_in_turn: boolean = false;
   // Net points the striker received before their first shot of the turn.
   foul_points: number = 0;
@@ -79,6 +83,7 @@ export class Match {
 
   // The striker played a shot; ball in hand, if any, has been used.
   shot_played(): void {
+    this.last_shooter = this.striker;
     this.shot_in_turn = true;
     this.ball_in_hand = false;
   }
@@ -93,7 +98,8 @@ export class Match {
     // Before the break-off, this changes who breaks.
     if (this.phase === 'ready')
       this.breaker = pid;
-    this.shot_in_turn = false;
+    // Coming back after their own shot, e.g. a pot, continues the turn.
+    this.shot_in_turn = this.last_shooter === pid;
     this.foul_points = 0;
     this.ball_in_hand = false;
   }
@@ -122,6 +128,8 @@ export class Match {
   time_foul(points: number = TIME_FOUL_POINTS): void {
     console.assert(this.can_time_foul());
     this.set_striker(this.opponent);
+    // The striker never played, so the last shot may be the opponent's own.
+    this.shot_in_turn = false;
     this.add(points);
   }
 

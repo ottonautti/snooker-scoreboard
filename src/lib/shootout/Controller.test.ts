@@ -14,12 +14,13 @@ class MemStore implements Store {
   setItem(k: string, v: string): void { this.data.set(k, v); }
 }
 
-// Break-off at 0, table ready at 2 s.
+// Break-off by Ann at 0, table ready at 2 s, Ann stays at the table.
 function started(store: Store = null): Controller {
   const c = new Controller(store);
   c.new_match(['Ann', 'Bob'], 0);
   c.dispatch(Action.SHOT_DOWN, 0);
   c.dispatch(Action.SHOT_UP, 2 * S);
+  c.dispatch(Action.LEFT, 2 * S);
   return c;
 }
 
@@ -48,7 +49,7 @@ describe('Controller', () => {
     c.dispatch(Action.SHOT_UP, 3 * S);
     const v = c.view(3 * S);
     expect(v.phase).toBe('play');
-    expect(v.striker).toBe(1);
+    expect(v.striker).toBe(0);
     expect(v.shot_text).toBe('15');
     expect(v.frame_text).toBe('9:57');
   });
@@ -80,6 +81,7 @@ describe('Controller', () => {
     c.dispatch(Action.DOWN, 3 * S);
     c.dispatch(Action.RIGHT, 4 * S);
     shot(c, 5 * S);
+    c.dispatch(Action.RIGHT, 8 * S);
     c.dispatch(Action.UP, 8 * S);
     let v = c.view(8 * S);
     expect(v.scores).toEqual([1, 1]);
@@ -89,10 +91,9 @@ describe('Controller', () => {
     expect(c.view(9 * S).striker).toBe(0);
   });
 
-  it('foul: select the other player, give points, ball in hand until they play', () => {
+  it('foul: points for the incoming player, ball in hand until they play', () => {
     const c = started();
     shot(c, 3 * S);
-    c.dispatch(Action.RIGHT, 6 * S);
     for (let i = 0; i < 4; i++)
       c.dispatch(Action.UP, 6 * S);
     let v = c.view(6 * S);
@@ -100,6 +101,42 @@ describe('Controller', () => {
     expect(v.banner).toBe('Ball in hand');
     shot(c, 9 * S);
     expect(c.view(12 * S).banner).toBe('');
+  });
+
+  it('resetting the shot clock toggles the striker, a tap does not', () => {
+    const c = started();
+    shot(c, 3 * S);
+    expect(c.view(5 * S).striker).toBe(1);
+    shot(c, 6 * S, 300);
+    expect(c.view(7 * S).striker).toBe(1);
+    shot(c, 8 * S);
+    expect(c.view(10 * S).striker).toBe(0);
+    c.dispatch(Action.UNDO, 11 * S);
+    expect(c.view(11 * S).striker).toBe(1);
+    expect(c.view(11 * S).shot_text).toBe('14');
+  });
+
+  it('pot: points during the hold or after switching back are not a foul', () => {
+    const c = started();
+    c.dispatch(Action.SHOT_DOWN, 3 * S);
+    c.dispatch(Action.ADD_1, 4 * S);
+    c.dispatch(Action.SHOT_UP, 5 * S);
+    expect(c.view(5 * S).scores).toEqual([1, 0]);
+    c.dispatch(Action.LEFT, 5 * S);
+    c.dispatch(Action.ADD_7, 5 * S);
+    expect(c.view(5 * S).scores).toEqual([8, 0]);
+    expect(c.view(5 * S).banner).toBe('');
+  });
+
+  it('time foul gives ball in hand even if the opponent played the last shot', () => {
+    const c = started();
+    shot(c, 3 * S);                       // Ann misses, Bob to the table
+    c.dispatch(Action.TIME_FOUL, 21 * S); // Bob runs out of time
+    c.dispatch(Action.OTHER, 21 * S);
+    const v = c.view(21 * S);
+    expect(v.striker).toBe(0);
+    expect(v.scores).toEqual([5, 0]);
+    expect(v.banner).toBe('Ball in hand');
   });
 
   it('shot clock warn and expiry, time foul', () => {
@@ -180,7 +217,8 @@ describe('Controller', () => {
     const c = started();
     c.dispatch(Action.UP, 5 * S);
     shot(c, 6 * S);
-    c.dispatch(Action.UNDO, 9 * S);
+    c.dispatch(Action.UNDO, 9 * S);   // change of striker
+    c.dispatch(Action.UNDO, 9 * S);   // point
     const v = c.view(9 * S);
     expect(v.scores).toEqual([0, 0]);
     expect(v.shot_text).toBe('14');
