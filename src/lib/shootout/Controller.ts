@@ -22,7 +22,7 @@ export interface View {
   scores: number[];
   striker: number;            // -1 when nobody is at the table
   selected: number;           // tie: player selected as the winner, or -1
-  preview: number;            // foul: player whose score includes the pending penalty, or -1
+  preview: number;            // foul: player who receives the pending penalty, or -1
   foul_title: string;         // foul awaiting confirmation, or empty
   foul_penalty: number;       // its penalty points, or 0
   phase: Phase;
@@ -228,8 +228,8 @@ export class Controller {
     this.released = false;
   }
 
-  // Fouls: both clocks stop, the penalty is shown on the score of the player
-  // who receives it, and the marker adjusts and confirms it. That player then
+  // Fouls: both clocks stop, the penalty is shown below the score of the
+  // player who receives it, and the marker adjusts and confirms it. That player then
   // comes to the table with ball in hand and a full shot clock.
 
   get foul_pending(): boolean {
@@ -579,7 +579,6 @@ export class Controller {
     let banner_level: Level = 'none';
     let hint: string = '';
 
-    const scores: number[] = [...m.scores];
     let preview: number = -1;
 
     if (this.clock_editing) {
@@ -588,7 +587,6 @@ export class Controller {
       hint = '↑ / ↓: seconds, ← / →: minutes, Enter: apply, Esc: cancel';
     } else if (this.pending_foul) {
       preview = this.pending_foul.pid;
-      scores[preview] += this.pending_foul.penalty;
       hint = `+${this.pending_foul.penalty} ${m.names[preview]} — ↑ / ↓: adjust, any key: confirm, Esc: cancel`;
     } else if (m.phase === 'over') {
       banner = `${m.names[m.winner]} wins`;
@@ -619,7 +617,7 @@ export class Controller {
 
     return {
       names: [...m.names],
-      scores,
+      scores: [...m.scores],
       striker: playing ? m.striker : -1,
       selected: m.phase === 'tie' ? this.tie_choice : -1,
       preview,

@@ -48,7 +48,12 @@
   {#each [0, 1] as pid}
     <div class={player_class(pid)} onclick={() => ontapplayer(pid)}>
       <div class='name'>{view.names[pid]}</div>
-      <div class='score' class:preview={view.preview === pid}>{view.scores[pid]}</div>
+      <div class='score'>
+        {view.scores[pid]}
+        {#if view.preview === pid}
+          <div class='penalty'>+{view.foul_penalty}</div>
+        {/if}
+      </div>
     </div>
   {/each}
 
@@ -142,12 +147,28 @@
   }
 
   .score {
+    position: relative;
+    width: 100%;
     font-size: min(17vw, 44vh);
     line-height: 1;
   }
 
-  .score.preview {
+  /* Awaiting confirmation: below the score, without moving it */
+  .penalty {
+    position: absolute;
+    top: 92%;
+    left: 0;
+    right: 0;
+    font-size: min(9.5vw, 16vh);
+    line-height: 1;
     color: #ffe100;
+    animation: blink 1s steps(1) infinite;
+  }
+
+  @keyframes blink {
+    60% {
+      opacity: 0.1;
+    }
   }
 
   /* Clocks */

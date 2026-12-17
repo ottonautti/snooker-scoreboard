@@ -46,7 +46,7 @@ Space (hold)       Hold when the cue ball is struck, release when the table is
 F                  Foul on the last shot: both clocks stop, 4 points for the
                    other player. Adjust and confirm as for a time foul.
 T                  Time foul. Starts by itself when the shot clock runs out:
-                   5 points are added to the opponent's score, in yellow. ↑ / ↓ adjust it (5 to 7, for the value of
+                   +5 blinks in yellow below the opponent's score. ↑ / ↓ adjust it (5 to 7, for the value of
                    the ball on), any other key confirms, Esc cancels. The
                    opponent then comes to the table with ball in hand.
 Enter              After time up: end the frame. Blue ball: confirm winner.
@@ -65,7 +65,7 @@ points can also be entered before releasing Space.
 
 After a foul, press ``F`` at once, even while still holding Space, or just give
 the incoming player points (e.g. ``6``) before they play. Both clocks stop and
-the penalty shows in yellow on that player's score. ↑ / ↓ adjust it, any other
+the penalty blinks in yellow below that player's score. ↑ / ↓ adjust it, any other
 key confirms, Esc cancels. The clocks then resume with a full shot clock, and
 the board shows *ball in hand* until the next shot.
 

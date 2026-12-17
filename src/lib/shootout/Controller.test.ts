@@ -161,11 +161,11 @@ describe('Controller', () => {
     let v = c.view(20 * S);
     expect(v.foul_penalty).toBe(5);
     expect(v.shot_text).toBe('0');
-    expect(v.scores).toEqual([1, 5]);
+    expect(v.scores).toEqual([1, 0]);
     expect(v.preview).toBe(1);
     expect(v.striker).toBe(0);
     c.dispatch(Action.DOWN, 20 * S);
-    expect(c.view(20 * S).scores).toEqual([1, 5]);
+    expect(c.view(20 * S).foul_penalty).toBe(5);
     c.dispatch(Action.UP, 20 * S);
     c.dispatch(Action.UP, 20 * S);
     c.dispatch(Action.UP, 20 * S);
@@ -193,7 +193,8 @@ describe('Controller', () => {
     const c = started();
     expect(c.tick(17 * S - 1)).toBe(false);
     expect(c.tick(17 * S)).toBe(true);
-    expect(c.view(17 * S).scores).toEqual([0, 5]);
+    expect(c.view(17 * S).scores).toEqual([0, 0]);
+    expect(c.view(17 * S).foul_penalty).toBe(5);
     expect(c.view(17 * S).preview).toBe(1);
     // A late press of the shot button does not confirm it
     c.dispatch(Action.SHOT_DOWN, 17 * S + 200);
@@ -236,7 +237,8 @@ describe('Controller', () => {
     shot(c, 3 * S);                       // table ready at 5 s, Bob to the table
     c.dispatch(Action.ADD_6, 7 * S);
     let v = c.view(MIN);
-    expect(v.scores).toEqual([0, 6]);
+    expect(v.scores).toEqual([0, 0]);
+    expect(v.foul_penalty).toBe(6);
     expect(v.preview).toBe(1);
     expect(v.frame_text).toBe('9:53');
     expect(v.shot_text).toBe('13');
@@ -264,7 +266,8 @@ describe('Controller', () => {
       c.dispatch(Action.FOUL, 5 * S);
       if (release_first)
         c.dispatch(Action.SHOT_UP, 6 * S);
-      expect(c.view(MIN).scores).toEqual([0, 4]);
+      expect(c.view(MIN).scores).toEqual([0, 0]);
+      expect(c.view(MIN).foul_penalty).toBe(4);
       c.dispatch(Action.ENTER, MIN);
       if (!release_first)
         c.dispatch(Action.SHOT_UP, MIN);
