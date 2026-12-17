@@ -21,6 +21,7 @@ const BINDINGS: Binding[] = [
   { keys: ['z', 'Z'], action: Action.UNDO },
   { keys: ['y', 'Y'], action: Action.REDO },
   { keys: ['p', 'P'], action: Action.PAUSE },
+  { keys: ['n', 'N'], action: Action.NO },
   { keys: ['c', 'C'], action: Action.SET_CLOCK },
   { keys: ['Escape'], action: Action.MENU },
   { keys: ['?', 'h', 'H'], action: Action.HELP },
@@ -31,7 +32,7 @@ for (let n = 1; n <= MAX_ADD_POINTS; n++)
 
 // For the key strip on the board (short) and the help screen.
 export const KEY_HELP: { label: string, short: string, help: string }[] = [
-  { label: 'Space', short: 'hold: shot, release: next player if no pot', help: 'Hold while the shot is played; release to reset the shot clock and switch player, unless points were scored (taps under 0.5 s are ignored)' },
+  { label: 'Space', short: 'hold: shot, release: next player if no points', help: 'Hold while the shot is played; release to reset the shot clock and switch player, unless points were added (taps under 0.5 s are ignored)' },
   { label: '← / →', short: 'player', help: 'Left / right player to the table — before the break-off: who breaks — tie: select winner' },
   { label: '↑ / ↓', short: '±1', help: 'Striker +1 / −1' },
   { label: `1 – ${MAX_ADD_POINTS}`, short: 'add points', help: 'Striker + that many points' },
@@ -39,7 +40,7 @@ export const KEY_HELP: { label: string, short: string, help: string }[] = [
   { label: 'T', short: 'time foul', help: 'Time foul (starts by itself when the shot clock runs out): ↑ / ↓ adjust the penalty, any other key confirms, Esc cancels' },
   { label: 'Enter', short: 'end frame / confirm', help: 'After time up: end frame — tie: confirm winner' },
   { label: 'Z / Y', short: 'undo / redo', help: 'Undo / redo' },
-  { label: 'P', short: 'pause', help: 'Pause / resume clocks' },
+  { label: 'P', short: 'pause', help: 'Pause / resume clocks; resuming asks whether to reset the shot clock (Y / N)' },
   { label: 'C', short: 'set clock', help: 'Set the frame clock: ↑ / ↓ seconds, ← / → minutes, Enter applies, Esc cancels' },
   { label: 'Esc', short: 'menu', help: 'Menu' },
   { label: '?', short: 'help', help: 'This help' },

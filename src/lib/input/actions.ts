@@ -22,7 +22,8 @@ export enum Action {
   FOUL = 'foul',               // foul on the last shot, confirmed like a time foul
   UNDO = 'undo',
   REDO = 'redo',
-  PAUSE = 'pause',
+  PAUSE = 'pause',             // resuming asks whether to reset the shot clock
+  NO = 'no',                   // answer; enter or redo (Y) is yes
   SET_CLOCK = 'set-clock',     // override the frame clock: arrows adjust, enter applies, menu cancels
   MENU = 'menu',               // time foul: cancel
   HELP = 'help',

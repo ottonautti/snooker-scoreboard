@@ -72,12 +72,14 @@ export class Controller {
   private foul_guard_until: number = 0;
   // Frame clock override being edited: new remaining time, null if none.
   private clock_edit: number = null;
+  // Asking whether to reset the shot clock when resuming. Not saved.
+  private resume_prompt: boolean = false;
   // Clocks stopped by us, to be resumed after the foul or the override.
   private resume_after: boolean = false;
   // Shot button released while the clocks were stopped.
   private released: boolean = false;
   // Shot button held down: state to go back to if it turns out to be a tap.
-  private pending_press: { at: number, match: string, clocks: string } = null;
+  private pending_press: { at: number, index: number, match: string, clocks: string } = null;
 
   constructor(store: Store = null, key: string = 'shootout-save') {
     this.store = store;
@@ -95,6 +97,7 @@ export class Controller {
     this.tie_choice = -1;
     this.pending_foul = null;
     this.clock_edit = null;
+    this.resume_prompt = false;
     this.resume_after = false;
     this.released = false;
     this.pending_press = null;
@@ -170,10 +173,6 @@ export class Controller {
   // Direct operations, also used by touch input
 
   set_striker(pid: number): boolean {
-    if (pid === this.match.striker && this.match.turn_passed) {
-      this.match.keep_striker();
-      return true;
-    }
     if (!this.match.can_set_striker(pid))
       return false;
     this.push();
@@ -286,17 +285,6 @@ export class Controller {
     return true;
   }
 
-  // Points right after the turn was passed are a pot by the player who shot.
-  // Otherwise they are for the player at the table. Never a foul.
-  private enter_points(points: number): boolean {
-    if (this.match.phase === 'play' && this.match.turn_passed) {
-      this.push();
-      this.match.late_pot(points);
-      return true;
-    }
-    return this.add_points(points);
-  }
-
   private adjust_foul(delta: number): void {
     const f: Foul = this.pending_foul;
     f.penalty = Math.min(MAX_FOUL_POINTS, Math.max(f.min, f.penalty + delta));
@@ -331,7 +319,7 @@ export class Controller {
       return false;
     if (!this.clocks.can_shot_press() || this.clocks.is_time_up(now))
       return false;
-    this.pending_press = { at: now, match: JSON.stringify(m), clocks: JSON.stringify(this.clocks) };
+    this.pending_press = { at: now, index: this.index, match: JSON.stringify(m), clocks: JSON.stringify(this.clocks) };
     // The break-off and using ball in hand are not undoable score changes;
     // update the current snapshot in place.
     if (m.can_start())
@@ -342,7 +330,7 @@ export class Controller {
   }
 
   // Shot button released: table ready, reset the shot clock and pass the turn,
-  // unless the shot was a pot.
+  // unless the striker scored since the previous reset.
   // A release soon after the press was an accidental tap: go back to where we
   // were. After time up there is no next shot, so the striker stays.
   shot_up(now: number): boolean {
@@ -350,16 +338,15 @@ export class Controller {
     this.pending_press = null;
     if (!this.clocks.can_shot_release())
       return false;
-    if (pending && now - pending.at < TAP_GUARD_MS) {
+    // Points entered meanwhile mean that it was not.
+    if (pending && pending.index === this.index && now - pending.at < TAP_GUARD_MS) {
       this.stack[this.index] = Match.from_json(JSON.parse(pending.match));
       this.clocks = Clocks.from_json(JSON.parse(pending.clocks));
       return true;
     }
     this.clocks.shot_release(now);
-    if (this.clocks.shot_state === 'counting' && this.match.can_pass_turn()) {
-      this.push();
-      this.match.pass_turn();
-    }
+    if (this.clocks.shot_state === 'counting' && this.match.shot_clock_reset())
+      this.set_striker(this.match.opponent);
     return true;
   }
 
@@ -419,7 +406,7 @@ export class Controller {
   // blue ball winner.
   tap_player(pid: number, now: number): boolean {
     let changed: boolean;
-    if (this.clock_editing)
+    if (this.clock_editing || this.resume_prompt)
       changed = false;
     else if (this.foul_pending)
       changed = this.confirm_foul(now);
@@ -464,6 +451,35 @@ export class Controller {
     }
   }
 
+  // Something is waiting for an answer and takes every action.
+  get modal(): boolean {
+    return this.clock_editing || this.foul_pending || this.resume_prompt;
+  }
+
+  // Pause at once, but ask about a running shot clock before resuming.
+  private pause_or_prompt(now: number): boolean {
+    if (this.clocks.paused && this.clocks.shot_state === 'counting') {
+      this.resume_prompt = true;
+      return true;
+    }
+    return this.toggle_pause(now);
+  }
+
+  // Yes (Y or enter) resets the shot clock, no (N or pause) keeps it, menu
+  // (Esc) stays paused.
+  private dispatch_resume(action: Action, now: number): void {
+    const yes: boolean = action === Action.REDO || action === Action.ENTER;
+    const no: boolean = action === Action.NO || action === Action.PAUSE;
+
+    if (!yes && !no && action !== Action.MENU)
+      return;
+    this.resume_prompt = false;
+    if (yes || no)
+      this.toggle_pause(now);
+    if (yes)
+      this.clocks.restart_shot(now);
+  }
+
   // Button input. Returns true if the action was consumed. Changes are saved.
   dispatch(action: Action, now: number): boolean {
     const m: Match = this.match;
@@ -471,6 +487,12 @@ export class Controller {
 
     if (this.clock_editing) {
       this.dispatch_clock_edit(action, now);
+      this.save();
+      return true;
+    }
+
+    if (this.resume_prompt) {
+      this.dispatch_resume(action, now);
       this.save();
       return true;
     }
@@ -483,7 +505,7 @@ export class Controller {
 
     const points: number = add_points(action);
     if (points) {
-      changed = this.enter_points(points);
+      changed = this.add_points(points);
       if (changed)
         this.save();
       return changed;
@@ -503,7 +525,7 @@ export class Controller {
       break;
     }
     case Action.UP:
-      changed = this.enter_points(1);
+      changed = this.add_points(1);
       break;
     case Action.DOWN:
       changed = this.add_points(-1);
@@ -530,7 +552,7 @@ export class Controller {
       changed = this.start_clock_edit(now);
       break;
     case Action.PAUSE:
-      changed = this.toggle_pause(now);
+      changed = this.pause_or_prompt(now);
       break;
     default:
       // MENU and HELP are handled by the UI, OTHER means nothing here.
@@ -595,6 +617,10 @@ export class Controller {
       banner = 'Set clock';
       banner_level = 'edit';
       hint = '↑ / ↓: seconds, ← / →: minutes, Enter: apply, Esc: cancel';
+    } else if (this.resume_prompt) {
+      banner = 'Reset shot clock?';
+      banner_level = 'edit';
+      hint = 'Y: reset, N: keep, Esc: stay paused';
     } else if (this.pending_foul) {
       preview = this.pending_foul.pid;
       hint = `+${this.pending_foul.penalty} ${m.names[preview]} — ↑ / ↓: adjust, any key: confirm, Esc: cancel`;

@@ -117,37 +117,71 @@ describe('Controller', () => {
     expect(c.view(11 * S).shot_text).toBe('14');
   });
 
-  it('a pot keeps the player at the table, entered before or after the release', () => {
+  it('points since the last release keep the player at the table', () => {
     const c = started();
+    // During the hold
     c.dispatch(Action.SHOT_DOWN, 3 * S);
     c.dispatch(Action.ADD_1, 4 * S);
     c.dispatch(Action.SHOT_UP, 5 * S);
     expect(c.view(5 * S).striker).toBe(0);
     expect(c.view(5 * S).shot_text).toBe('15');
-
-    shot(c, 6 * S);
-    expect(c.view(8 * S).striker).toBe(1);
-    c.dispatch(Action.ADD_7, 9 * S);
-    let v = c.view(9 * S);
-    expect(v.striker).toBe(0);
-    expect(v.scores).toEqual([8, 0]);
-    expect(v.foul_title).toBe('');
-    expect(v.banner).toBe('');
-    expect(v.shot_text).toBe('14');
-    // One undo step
-    c.dispatch(Action.UNDO, 9 * S);
-    expect(c.view(9 * S).scores).toEqual([1, 0]);
-    expect(c.view(9 * S).striker).toBe(1);
-    c.dispatch(Action.REDO, 9 * S);
-
-    // The next miss passes the turn, also after a corrected mistake
+    // Before it
+    c.dispatch(Action.ADD_7, 6 * S);
+    shot(c, 7 * S);
+    expect(c.view(9 * S).striker).toBe(0);
+    // A miss passes the turn, also after a corrected mistake
     c.dispatch(Action.SHOT_DOWN, 10 * S);
     c.dispatch(Action.UP, 11 * S);
     c.dispatch(Action.DOWN, 11 * S);
     c.dispatch(Action.SHOT_UP, 12 * S);
-    v = c.view(12 * S);
-    expect(v.striker).toBe(1);
-    expect(v.scores).toEqual([8, 0]);
+    expect(c.view(12 * S).striker).toBe(1);
+    // After the release: for the highlighted player, who stays
+    c.dispatch(Action.UP, 13 * S);
+    expect(c.view(13 * S).scores).toEqual([8, 1]);
+    expect(c.view(13 * S).striker).toBe(1);
+    shot(c, 14 * S);
+    expect(c.view(16 * S).striker).toBe(1);
+  });
+
+  it('forgotten points: select the player again, add them, release', () => {
+    const c = started();
+    shot(c, 3 * S);
+    expect(c.view(5 * S).striker).toBe(1);
+    c.dispatch(Action.LEFT, 6 * S);
+    c.dispatch(Action.UP, 6 * S);
+    shot(c, 7 * S);
+    expect(c.view(9 * S).scores).toEqual([1, 0]);
+    expect(c.view(9 * S).striker).toBe(0);
+
+    // Points during a later hold instead
+    const d = started();
+    shot(d, 3 * S);
+    d.dispatch(Action.LEFT, 6 * S);
+    d.dispatch(Action.SHOT_DOWN, 7 * S);
+    d.dispatch(Action.UP, 8 * S);
+    d.dispatch(Action.SHOT_UP, 9 * S);
+    expect(d.view(9 * S).scores).toEqual([1, 0]);
+    expect(d.view(9 * S).striker).toBe(0);
+  });
+
+  it('a quick release with points entered is not an accidental tap', () => {
+    const c = started();
+    c.dispatch(Action.SHOT_DOWN, 3 * S);
+    c.dispatch(Action.UP, 3 * S + 200);
+    c.dispatch(Action.SHOT_UP, 3 * S + 400);
+    const v = c.view(3 * S + 400);
+    expect(v.scores).toEqual([1, 0]);
+    expect(v.striker).toBe(0);
+    expect(v.shot_text).toBe('15');
+  });
+
+  it('foul points do not keep the player at the table', () => {
+    const c = started();
+    c.dispatch(Action.FOUL, 3 * S);
+    c.dispatch(Action.ENTER, 4 * S);
+    expect(c.view(4 * S).striker).toBe(1);
+    shot(c, 5 * S);
+    expect(c.view(7 * S).striker).toBe(0);
   });
 
   it('pot: points during the hold or after switching back are not a foul', () => {
@@ -438,7 +472,6 @@ describe('Controller', () => {
     const c = started();
     c.dispatch(Action.UP, 5 * S);
     shot(c, 6 * S);
-    c.dispatch(Action.UNDO, 9 * S);   // change of striker
     c.dispatch(Action.UNDO, 9 * S);   // point
     const v = c.view(9 * S);
     expect(v.scores).toEqual([0, 0]);
@@ -502,7 +535,37 @@ describe('Controller', () => {
     expect(c.view(MIN).shot_text).toBe('12');
     expect(c.dispatch(Action.SHOT_DOWN, MIN)).toBe(false);
     c.dispatch(Action.PAUSE, MIN);
+    c.dispatch(Action.NO, MIN);
     expect(c.view(MIN + S).shot_text).toBe('11');
+  });
+
+  it('coming out of pause asks whether to reset the shot clock', () => {
+    const c = started();
+    c.dispatch(Action.PAUSE, 5 * S);
+    c.dispatch(Action.PAUSE, MIN);
+    expect(c.view(2 * MIN).banner).toBe('Reset shot clock?');
+    expect(c.view(2 * MIN).shot_text).toBe('12');
+    expect(c.view(2 * MIN).frame_text).toBe('9:55');
+    c.dispatch(Action.UP, 2 * MIN);       // ignored
+    // Esc stays paused
+    c.dispatch(Action.MENU, 2 * MIN);
+    expect(c.view(2 * MIN).banner).toBe('Paused');
+    c.dispatch(Action.PAUSE, 2 * MIN);
+    c.dispatch(Action.REDO, 2 * MIN);     // Y
+    const v = c.view(2 * MIN + S);
+    expect(v.shot_text).toBe('14');
+    expect(v.frame_text).toBe('9:54');
+    expect(v.striker).toBe(0);
+    expect(v.scores).toEqual([0, 0]);
+  });
+
+  it('no question when no shot clock is running', () => {
+    const c = started();
+    c.dispatch(Action.SHOT_DOWN, 3 * S);
+    c.dispatch(Action.PAUSE, 4 * S);
+    c.dispatch(Action.PAUSE, 5 * S);
+    expect(c.view(5 * S).paused).toBe(false);
+    expect(c.view(5 * S).banner).toBe('');
   });
 
   it('autosaves and restores', () => {

@@ -34,7 +34,7 @@ Marking a frame
 Key                Action
 =================  ===========================================================
 Space (hold)       Hold when the cue ball is struck, release when the table is
-                   ready: the shot clock resets and, unless the shot was a pot,
+                   ready: the shot clock resets and, if no points were added,
                    the other player comes to the table. Holds under 0.5 s are
                    ignored as accidental taps. The first hold is the break-off
                    and starts the frame clock.
@@ -51,7 +51,8 @@ T                  Time foul. Starts by itself when the shot clock runs out:
                    the table with ball in hand.
 Enter              After time up: end the frame. Blue ball: confirm winner.
 Z / Y              Undo / redo scores and turns. The clocks are never rewound.
-P                  Pause / resume both clocks.
+P                  Pause both clocks. Pressed again, asks whether to reset the
+                   shot clock: Y resets it, N keeps it, Esc stays paused.
 C                  Set the frame clock, also after time up. Both clocks stop;
                    ↑ / ↓ change seconds (hold to run), ← / → minutes. Enter
                    applies, Esc cancels, and the clocks resume.
@@ -60,8 +61,10 @@ Esc                Menu: pause, set frame clock, end frame now, new match,
 ?                  Key help.
 =================  ===========================================================
 
-Enter the points of a pot either while holding Space or after releasing it. They
-go to the player who played the shot, who stays at the table.
+Points always go to the highlighted player. Releasing Space keeps that player at
+the table if they scored since the previous release. If the points of a pot were
+forgotten and the turn passed, select the player again with ← or → and enter
+them.
 
 After a foul, press ``F`` at once, even while still holding Space. Both clocks
 stop and the penalty blinks in yellow below the other player's score. ↑ / ↓
