@@ -18,6 +18,8 @@
 // A foul brings the other player to the table with the penalty and ball in
 // hand.
 
+import { MAX_ADD_POINTS } from './rules.ts';
+
 export type Phase = 'ready' | 'play' | 'tie' | 'over';
 
 export class Match {
@@ -30,6 +32,10 @@ export class Match {
   last_shooter: number = -1;
   // Net points the striker scored since the shot clock was last reset.
   shot_points: number = 0;
+  // Balls potted with the last shot, by value, for display. Kept until the
+  // shot after the next reset of the shot clock.
+  balls: number[] = [];
+  balls_done: boolean = false;
   // Striker has ball in hand after a foul, until they play.
   ball_in_hand: boolean = false;
   winner: number = -1;
@@ -45,6 +51,7 @@ export class Match {
     Object.assign(m, source);
     m.names = [...m.names];
     m.scores = [...m.scores];
+    m.balls = [...m.balls];
     return m;
   }
 
@@ -79,6 +86,8 @@ export class Match {
   // The striker played a shot; ball in hand, if any, has been used.
   shot_played(): void {
     this.last_shooter = this.striker;
+    if (this.balls_done)
+      this.balls = [];
     this.ball_in_hand = false;
   }
 
@@ -89,6 +98,8 @@ export class Match {
   set_striker(pid: number): void {
     console.assert(this.can_set_striker(pid));
     this.striker = pid;
+    this.balls = [];
+    this.balls_done = false;
     this.shot_points = 0;
     // Before the break-off, this changes who breaks.
     if (this.phase === 'ready')
@@ -100,6 +111,7 @@ export class Match {
   // Returns true if the turn passes.
   shot_clock_reset(): boolean {
     const scored: boolean = this.shot_points > 0;
+    this.balls_done = true;
     this.shot_points = 0;
     return this.phase === 'play' && !scored;
   }
@@ -110,8 +122,33 @@ export class Match {
     return this.scores[this.striker] + delta >= 0;
   }
 
+  // Points one by one: counts up or down the value of the last ball.
   add(delta: number): void {
     console.assert(this.can_add(delta));
+    this.new_balls();
+    const value: number = (this.balls.pop() ?? 0) + delta;
+    if (value > MAX_ADD_POINTS)
+      this.balls.push(MAX_ADD_POINTS, value - MAX_ADD_POINTS);
+    else if (value > 0)
+      this.balls.push(value);
+    this.add_score(delta);
+  }
+
+  // The value of a ball at once.
+  pot(value: number): void {
+    console.assert(this.can_add(value));
+    this.new_balls();
+    this.balls.push(value);
+    this.add_score(value);
+  }
+
+  private new_balls(): void {
+    if (this.balls_done)
+      this.balls = [];
+    this.balls_done = false;
+  }
+
+  private add_score(delta: number): void {
     this.scores[this.striker] += delta;
     this.shot_points += delta;
   }
@@ -126,7 +163,8 @@ export class Match {
     console.assert(this.can_foul());
     if (pid !== this.striker)
       this.set_striker(pid);
-    this.add(points);
+    this.balls = [];
+    this.add_score(points);
     this.shot_points = 0;
     this.ball_in_hand = true;
   }

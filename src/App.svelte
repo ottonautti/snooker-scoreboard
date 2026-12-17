@@ -76,7 +76,10 @@
 
     switch (action) {
     case Action.MENU:
-      show_menu = true;
+      if (controller.dispatch(action, Date.now()))
+        update(true);
+      else
+        show_menu = true;
       break;
     case Action.HELP:
       show_help = true;

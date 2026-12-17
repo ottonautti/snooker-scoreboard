@@ -559,6 +559,62 @@ describe('Controller', () => {
     expect(v.scores).toEqual([0, 0]);
   });
 
+  it('Space resets the shot clock when resuming, without playing a shot', () => {
+    const c = started();
+    c.dispatch(Action.PAUSE, 5 * S);
+    c.dispatch(Action.PAUSE, MIN);
+    c.dispatch(Action.ENTER, MIN);        // ignored
+    expect(c.view(MIN).banner).toBe('Reset shot clock?');
+    c.dispatch(Action.SHOT_DOWN, MIN);
+    c.dispatch(Action.SHOT_UP, MIN + S);
+    const v = c.view(MIN + S);
+    expect(v.shot_text).toBe('14');
+    expect(v.striker).toBe(0);
+  });
+
+  it('Esc undoes a confirmed foul while ball in hand shows', () => {
+    const c = started();
+    expect(c.dispatch(Action.MENU, 3 * S)).toBe(false);
+    c.dispatch(Action.UP, 3 * S);
+    c.dispatch(Action.FOUL, 4 * S);
+    c.dispatch(Action.OTHER, 5 * S);
+    c.dispatch(Action.UP, 6 * S);         // correction
+    expect(c.view(6 * S).scores).toEqual([1, 5]);
+    expect(c.dispatch(Action.MENU, 7 * S)).toBe(true);
+    const v = c.view(7 * S);
+    expect(v.scores).toEqual([1, 0]);
+    expect(v.striker).toBe(0);
+    expect(v.banner).toBe('');
+    expect(c.dispatch(Action.MENU, 7 * S)).toBe(false);
+  });
+
+  it('shows the potted balls until the next shot', () => {
+    const c = started();
+    c.dispatch(Action.SHOT_DOWN, 3 * S);
+    c.dispatch(Action.ADD_1, 4 * S);
+    expect(c.view(4 * S).balls).toEqual([1]);
+    c.dispatch(Action.SHOT_UP, 5 * S);
+    expect(c.view(5 * S).balls).toEqual([1]);
+    c.dispatch(Action.SHOT_DOWN, 6 * S);
+    expect(c.view(6 * S).balls).toEqual([]);
+    // One by one: steps the value
+    for (let i = 0; i < 5; i++)
+      c.dispatch(Action.UP, 7 * S);
+    expect(c.view(7 * S).balls).toEqual([5]);
+    c.dispatch(Action.DOWN, 7 * S);
+    expect(c.view(7 * S).balls).toEqual([4]);
+    c.dispatch(Action.SHOT_UP, 8 * S);
+    // Entered before the shot button is pressed: still there during the hold
+    c.dispatch(Action.ADD_7, 9 * S);
+    expect(c.view(9 * S).balls).toEqual([7]);
+    c.dispatch(Action.SHOT_DOWN, 10 * S);
+    expect(c.view(10 * S).balls).toEqual([7]);
+    c.dispatch(Action.SHOT_UP, 11 * S);
+    shot(c, 12 * S);                      // miss
+    expect(c.view(14 * S).balls).toEqual([]);
+    expect(c.view(14 * S).scores).toEqual([12, 0]);
+  });
+
   it('no question when no shot clock is running', () => {
     const c = started();
     c.dispatch(Action.SHOT_DOWN, 3 * S);

@@ -23,6 +23,7 @@ export interface View {
   striker: number;            // -1 when nobody is at the table
   selected: number;           // tie: player selected as the winner, or -1
   preview: number;            // foul: player who receives the pending penalty, or -1
+  balls: number[];            // balls the striker potted with the last shot
   foul_title: string;         // foul awaiting confirmation, or empty
   foul_penalty: number;       // its penalty points, or 0
   phase: Phase;
@@ -177,6 +178,14 @@ export class Controller {
       return false;
     this.push();
     this.match.set_striker(pid);
+    return true;
+  }
+
+  pot(value: number): boolean {
+    if (!this.match.can_add(value))
+      return false;
+    this.push();
+    this.match.pot(value);
     return true;
   }
 
@@ -451,6 +460,15 @@ export class Controller {
     }
   }
 
+  // Undo the foul that gave ball in hand, with any corrections made since.
+  private undo_foul(now: number): boolean {
+    if (!this.match.ball_in_hand || this.clocks.paused)
+      return false;
+    while (this.match.ball_in_hand && this.undo(now))
+      ;
+    return true;
+  }
+
   // Something is waiting for an answer and takes every action.
   get modal(): boolean {
     return this.clock_editing || this.foul_pending || this.resume_prompt;
@@ -465,10 +483,10 @@ export class Controller {
     return this.toggle_pause(now);
   }
 
-  // Yes (Y or enter) resets the shot clock, no (N or pause) keeps it, menu
+  // Yes (Y or the shot button) resets the shot clock, no (N or pause) keeps it, menu
   // (Esc) stays paused.
   private dispatch_resume(action: Action, now: number): void {
-    const yes: boolean = action === Action.REDO || action === Action.ENTER;
+    const yes: boolean = action === Action.REDO || action === Action.SHOT_DOWN;
     const no: boolean = action === Action.NO || action === Action.PAUSE;
 
     if (!yes && !no && action !== Action.MENU)
@@ -505,7 +523,7 @@ export class Controller {
 
     const points: number = add_points(action);
     if (points) {
-      changed = this.add_points(points);
+      changed = this.pot(points);
       if (changed)
         this.save();
       return changed;
@@ -542,6 +560,10 @@ export class Controller {
     case Action.FOUL:
       changed = this.start_foul(now);
       break;
+    case Action.MENU:
+      // Not consumed otherwise: the UI opens the menu.
+      changed = this.undo_foul(now);
+      break;
     case Action.UNDO:
       changed = this.undo(now);
       break;
@@ -555,7 +577,7 @@ export class Controller {
       changed = this.pause_or_prompt(now);
       break;
     default:
-      // MENU and HELP are handled by the UI, OTHER means nothing here.
+      // HELP is handled by the UI, OTHER means nothing here.
       break;
     }
 
@@ -620,7 +642,7 @@ export class Controller {
     } else if (this.resume_prompt) {
       banner = 'Reset shot clock?';
       banner_level = 'edit';
-      hint = 'Y: reset, N: keep, Esc: stay paused';
+      hint = 'Y or Space: reset, N: keep, Esc: stay paused';
     } else if (this.pending_foul) {
       preview = this.pending_foul.pid;
       hint = `+${this.pending_foul.penalty} ${m.names[preview]} — ↑ / ↓: adjust, any key: confirm, Esc: cancel`;
@@ -649,6 +671,7 @@ export class Controller {
     } else if (m.ball_in_hand) {
       banner = 'Ball in hand';
       banner_level = 'warn';
+      hint = 'Esc: undo foul';
     }
 
     return {
@@ -657,6 +680,7 @@ export class Controller {
       striker: playing ? m.striker : -1,
       selected: m.phase === 'tie' ? this.tie_choice : -1,
       preview,
+      balls: m.phase === 'play' ? [...m.balls] : [],
       foul_title: this.pending_foul?.title ?? '',
       foul_penalty: this.pending_foul?.penalty ?? 0,
       phase: m.phase,

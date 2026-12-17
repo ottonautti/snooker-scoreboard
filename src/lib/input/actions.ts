@@ -23,9 +23,9 @@ export enum Action {
   UNDO = 'undo',
   REDO = 'redo',
   PAUSE = 'pause',             // resuming asks whether to reset the shot clock
-  NO = 'no',                   // answer; enter or redo (Y) is yes
+  NO = 'no',                   // answer; redo (Y) or the shot button is yes
   SET_CLOCK = 'set-clock',     // override the frame clock: arrows adjust, enter applies, menu cancels
-  MENU = 'menu',               // time foul: cancel
+  MENU = 'menu',               // foul: cancel; ball in hand: undo the foul
   HELP = 'help',
   OTHER = 'other',             // any other key; time foul: confirm
 }

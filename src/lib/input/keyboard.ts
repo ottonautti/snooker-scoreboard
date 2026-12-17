@@ -40,9 +40,9 @@ export const KEY_HELP: { label: string, short: string, help: string }[] = [
   { label: 'T', short: 'time foul', help: 'Time foul (starts by itself when the shot clock runs out): ↑ / ↓ adjust the penalty, any other key confirms, Esc cancels' },
   { label: 'Enter', short: 'end frame / confirm', help: 'After time up: end frame — tie: confirm winner' },
   { label: 'Z / Y', short: 'undo / redo', help: 'Undo / redo' },
-  { label: 'P', short: 'pause', help: 'Pause / resume clocks; resuming asks whether to reset the shot clock (Y / N)' },
+  { label: 'P', short: 'pause', help: 'Pause / resume clocks; resuming asks whether to reset the shot clock (Y or Space / N)' },
   { label: 'C', short: 'set clock', help: 'Set the frame clock: ↑ / ↓ seconds, ← / → minutes, Enter applies, Esc cancels' },
-  { label: 'Esc', short: 'menu', help: 'Menu' },
+  { label: 'Esc', short: 'menu', help: 'Menu — ball in hand: undo the foul' },
   { label: '?', short: 'help', help: 'This help' },
 ];
 

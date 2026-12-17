@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Full-screen scoreboard, built to be read from several meters away. -->
 <script lang='ts'>
+  import Ball from './Ball.svelte';
   import { KEY_HELP } from '../input/keyboard.ts';
   import type { View } from '../shootout/Controller.ts';
 
@@ -52,6 +53,8 @@
         {view.scores[pid]}
         {#if view.preview === pid}
           <div class='penalty'>+{view.foul_penalty}</div>
+        {:else if view.striker === pid && view.balls.length}
+          <div class='balls'>{#each view.balls.slice(-4) as value}<Ball {value} />{/each}</div>
         {/if}
       </div>
     </div>
@@ -163,6 +166,18 @@
     line-height: 1;
     color: #ffe100;
     animation: blink 1s steps(1) infinite;
+  }
+
+  .balls {
+    position: absolute;
+    top: 96%;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    gap: 0.12em;
+    font-size: min(8vw, 14vh);
+    line-height: 1;
   }
 
   @keyframes blink {

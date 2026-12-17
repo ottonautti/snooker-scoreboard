@@ -52,16 +52,18 @@ T                  Time foul. Starts by itself when the shot clock runs out:
 Enter              After time up: end the frame. Blue ball: confirm winner.
 Z / Y              Undo / redo scores and turns. The clocks are never rewound.
 P                  Pause both clocks. Pressed again, asks whether to reset the
-                   shot clock: Y resets it, N keeps it, Esc stays paused.
+                   shot clock: Y or Space resets it, N keeps it, Esc stays paused.
 C                  Set the frame clock, also after time up. Both clocks stop;
                    ↑ / ↓ change seconds (hold to run), ← / → minutes. Enter
                    applies, Esc cancels, and the clocks resume.
-Esc                Menu: pause, set frame clock, end frame now, new match,
+Esc                While *ball in hand* shows: undo the foul. Otherwise the
+                   menu: pause, set frame clock, end frame now, new match,
                    full screen.
 ?                  Key help.
 =================  ===========================================================
 
-Points always go to the highlighted player. Releasing Space keeps that player at
+Points always go to the highlighted player, and the potted ball shows below the
+score: number keys add a ball of that value, ↑ / ↓ step the value of the last one. Releasing Space keeps that player at
 the table if they scored since the previous release. If the points of a pot were
 forgotten and the turn passed, select the player again with ← or → and enter
 them.
