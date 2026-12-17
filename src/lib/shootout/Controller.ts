@@ -432,10 +432,9 @@ export class Controller {
   // blue ball winner.
   tap_player(pid: number, now: number): boolean {
     let changed: boolean;
-    if (this.clock_editing || this.resume_prompt)
+    // Never touches the clocks: no confirming a foul by a click.
+    if (this.clock_editing || this.resume_prompt || this.foul_pending)
       changed = false;
-    else if (this.foul_pending)
-      changed = this.confirm_foul(now);
     else if (this.match.phase === 'tie')
       changed = this.pick_winner(pid);
     else

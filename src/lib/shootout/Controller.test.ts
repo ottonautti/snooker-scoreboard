@@ -658,6 +658,17 @@ describe('Controller', () => {
     expect(c.view(15 * S).history[1]).toEqual([]);
   });
 
+  it('a click never touches the clocks', () => {
+    const c = started();
+    c.dispatch(Action.FOUL, 3 * S);
+    expect(c.tap_player(0, 4 * S)).toBe(false);
+    expect(c.view(4 * S).foul_title).not.toBe('');
+    expect(c.view(9 * S).frame_text).toBe(c.view(4 * S).frame_text);
+    c.dispatch(Action.MENU, 9 * S);
+    expect(c.tap_player(1, 10 * S)).toBe(true);
+    expect(c.view(10 * S).striker).toBe(1);
+  });
+
   it('no question when no shot clock is running', () => {
     const c = started();
     c.dispatch(Action.SHOT_DOWN, 3 * S);

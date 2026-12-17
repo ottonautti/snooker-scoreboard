@@ -140,9 +140,7 @@
     <Setup bind:settings onstart={start_match} oncancel={can_go_back ? () => page = 'board' : null} />
   {:else}
     <Board {view}
-           ontapplayer={(pid) => update(controller.tap_player(pid, Date.now()))}
-           onshotdown={() => on_action(Action.SHOT_DOWN)}
-           onshotup={() => on_action(Action.SHOT_UP)} />
+           ontapplayer={(pid) => update(controller.tap_player(pid, Date.now()))} />
 
     <Dialog bind:show={show_menu}>
       <Menu items={menu_items} />

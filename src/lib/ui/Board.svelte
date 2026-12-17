@@ -9,11 +9,9 @@
   interface Props {
     view: View;
     ontapplayer: (pid: number) => void;
-    onshotdown: () => void;
-    onshotup: () => void;
   }
 
-  let { view, ontapplayer, onshotdown, onshotup }: Props = $props();
+  let { view, ontapplayer }: Props = $props();
 
   function player_class(pid: number): string {
     const c: string[] = ['player', pid === 0 ? 'left' : 'right'];
@@ -39,6 +37,16 @@
       (e) => [e.dataset.key, e.getBoundingClientRect()]));
   });
 
+  // A long break runs off the left of its row: fade the earliest balls.
+  $effect(() => {
+    void view;
+    for (const row of document.querySelectorAll<HTMLElement>('.visit')) {
+      const first: Element = row.querySelector('.slot');
+      row.classList.toggle('long', !!first
+        && first.getBoundingClientRect().left < row.getBoundingClientRect().left + 1);
+    }
+  });
+
   // Moves a ball from below the score to its place in the history.
   function from_shot(node: HTMLElement, key: string) {
     const from: DOMRect = origins.get(key);
@@ -53,21 +61,6 @@
         + `translate(${u * (from.x - to.x)}px, ${u * (from.y - to.y)}px) `
         + `scale(${1 + u * (from.width / to.width - 1)})`,
     };
-  }
-
-  let held: boolean = false;
-
-  function shot_down(e: PointerEvent): void {
-    e.preventDefault();
-    held = true;
-    onshotdown();
-  }
-
-  function shot_up(): void {
-    if (!held)
-      return;
-    held = false;
-    onshotup();
   }
 </script>
 
@@ -88,18 +81,20 @@
       </div>
       <div class='history'>
         {#each view.history[pid] as row (row.first)}
-          <div class='visit' style='--shrink: {Math.min(1, 12 / row.balls.length)}'>
-            {#each row.balls as value, i (row.first + i)}
-              {@const key = `${pid}-${row.first + i}`}
-              <span class='slot' in:from_shot|global={key}><Ball {value} /></span>
-            {/each}
+          <div class='visit'>
+            <div class='run'>
+              {#each row.balls as value, i (row.first + i)}
+                {@const key = `${pid}-${row.first + i}`}
+                <span class='slot' in:from_shot|global={key}><Ball {value} /></span>
+              {/each}
+            </div>
           </div>
         {/each}
       </div>
     </div>
   {/each}
 
-  <div class='center' onpointerdown={shot_down} onpointerup={shot_up} onpointercancel={shot_up} onpointerleave={shot_up}>
+  <div class='center'>
     <div class='frame-clock level-{view.frame_level}'>{view.frame_text}</div>
     {#if view.foul_title}
       <div class='foul'>{#each view.foul_title.split(' ') as word}<div>{word}</div>{/each}</div>
@@ -226,17 +221,34 @@
     width: 100%;
     height: calc(3.5 * var(--row));
     /* Cut the bottom only: balls come in from above */
-    clip-path: inset(-100vh -100vw 0 -100vw);
+    clip-path: inset(-100vh 0 0 0);
   }
 
+  /* Centred, but if too long the right end stays and the rest runs off to
+     the left */
   .visit {
     display: flex;
     align-items: center;
     justify-content: center;
+    box-sizing: border-box;
+    padding: 0 4%;
     height: var(--row);
-    font-size: calc(0.86 * var(--row) * var(--shrink));
+    font-size: calc(0.86 * var(--row));
     line-height: 1;
+  }
+
+  .run {
+    display: flex;
+    justify-content: flex-end;
+    min-width: 0;
+    max-width: 100%;
     gap: 0.12em;
+  }
+
+  .visit.long {
+    /* Horizontal only: balls coming in from above stay visible */
+    mask: linear-gradient(to right, transparent 4%, #000 40%) 0 0 / 100% 100% repeat-y;
+    mask-clip: no-clip;
   }
 
   .visit:nth-child(4) {
