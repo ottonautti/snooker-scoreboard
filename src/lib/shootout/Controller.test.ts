@@ -679,29 +679,29 @@ describe('Controller', () => {
     // Space not held: still the same shot clock, replaces
     c.dispatch(Action.ADD_5, 6 * S);
     expect(c.view(6 * S).scores).toEqual([8, 0]);
-    // ...also across the hold that follows
+    // The strike that follows makes a new ball
     c.dispatch(Action.SHOT_DOWN, 7 * S);
     c.dispatch(Action.ADD_4, 8 * S);
-    expect(c.view(8 * S).scores).toEqual([7, 0]);
-    expect(c.view(8 * S).shot_balls.balls).toEqual([4]);
+    expect(c.view(8 * S).scores).toEqual([12, 0]);
+    expect(c.view(8 * S).shot_balls.balls).toEqual([5, 4]);
     // Reds: 1 again cycles 1, 2, 3 reds
     c.dispatch(Action.ADD_1, 8 * S);
-    expect(c.view(8 * S).scores).toEqual([4, 0]);
+    expect(c.view(8 * S).scores).toEqual([9, 0]);
     c.dispatch(Action.ADD_1, 8 * S);
-    expect(c.view(8 * S).scores).toEqual([5, 0]);
-    expect(c.view(8 * S).shot_balls.balls).toEqual([1, 1]);
+    expect(c.view(8 * S).scores).toEqual([10, 0]);
+    expect(c.view(8 * S).shot_balls.balls).toEqual([5, 1, 1]);
     c.dispatch(Action.ADD_1, 8 * S);
-    expect(c.view(8 * S).shot_balls.balls).toEqual([1, 1, 1]);
+    expect(c.view(8 * S).shot_balls.balls).toEqual([5, 1, 1, 1]);
     c.dispatch(Action.ADD_1, 8 * S);
-    expect(c.view(8 * S).shot_balls.balls).toEqual([1]);
+    expect(c.view(8 * S).shot_balls.balls).toEqual([5, 1]);
     c.dispatch(Action.ADD_1, 8 * S);
     c.dispatch(Action.ADD_4, 8 * S);      // a color replaces the reds
-    expect(c.view(8 * S).scores).toEqual([7, 0]);
+    expect(c.view(8 * S).scores).toEqual([12, 0]);
     c.dispatch(Action.ADD_1, 8 * S);      // and back to one red
-    expect(c.view(8 * S).scores).toEqual([4, 0]);
+    expect(c.view(8 * S).scores).toEqual([9, 0]);
     c.dispatch(Action.ADD_1, 8 * S);
     c.dispatch(Action.UNDO, 8 * S);       // the whole entry
-    expect(c.view(8 * S).scores).toEqual([3, 0]);
+    expect(c.view(8 * S).scores).toEqual([8, 0]);
     c.dispatch(Action.REDO, 8 * S);
     c.dispatch(Action.ADD_4, 8 * S);
     // An accidental tap does not reset the shot clock
@@ -710,7 +710,96 @@ describe('Controller', () => {
     c.dispatch(Action.SHOT_DOWN, 11 * S);
     c.dispatch(Action.SHOT_UP, 11 * S + 100);
     c.dispatch(Action.ADD_2, 12 * S);
-    expect(c.view(12 * S).scores).toEqual([9, 0]);
+    expect(c.view(12 * S).scores).toEqual([14, 0]);
+  });
+
+  it('review: a number never replaces a change made after its entry', () => {
+    const c = started();
+    c.dispatch(Action.ADD_4, 3 * S);
+    c.dispatch(Action.UNDO, 3 * S);
+    c.dispatch(Action.UP, 3 * S);         // lands where the 4 was
+    c.dispatch(Action.ADD_5, 3 * S);
+    expect(c.view(3 * S).scores).toEqual([6, 0]);
+    // Nor after a change of player, and the red count starts again
+    const d = started();
+    d.dispatch(Action.ADD_1, 3 * S);
+    d.dispatch(Action.ADD_1, 3 * S);      // 2 reds
+    d.dispatch(Action.UNDO, 3 * S);
+    d.dispatch(Action.RIGHT, 3 * S);
+    d.dispatch(Action.ADD_1, 3 * S);
+    expect(d.view(3 * S).scores).toEqual([0, 1]);
+    expect(d.view(3 * S).striker).toBe(1);
+  });
+
+  it('review: a new strike makes a new ball', () => {
+    const c = started();
+    shot(c, 3 * S);
+    c.dispatch(Action.LEFT, 6 * S);
+    c.dispatch(Action.ADD_3, 6 * S);      // late entry while the clock counts
+    c.dispatch(Action.SHOT_DOWN, 7 * S);
+    c.dispatch(Action.ADD_6, 8 * S);
+    expect(c.view(8 * S).scores).toEqual([9, 0]);
+  });
+
+  it('review: a correction of the history does not hide the next pot', () => {
+    const c = started();
+    c.dispatch(Action.SHOT_DOWN, 3 * S);
+    c.dispatch(Action.ADD_5, 4 * S);
+    c.dispatch(Action.SHOT_UP, 5 * S);
+    c.dispatch(Action.DOWN, 6 * S);       // it was a 4
+    c.dispatch(Action.SHOT_DOWN, 7 * S);
+    c.dispatch(Action.ADD_1, 8 * S);
+    c.dispatch(Action.SHOT_UP, 9 * S);
+    const v = c.view(9 * S);
+    expect(v.scores).toEqual([5, 0]);
+    expect(v.striker).toBe(0);
+    expect(v.history[0].map((r) => r.balls)).toEqual([[4, 1]]);
+  });
+
+  it('review: up after a correction of the history continues it', () => {
+    const c = started();
+    shot(c, 3 * S);
+    c.dispatch(Action.LEFT, 6 * S);
+    c.dispatch(Action.ADD_7, 6 * S);
+    shot(c, 7 * S);
+    c.dispatch(Action.DOWN, 10 * S);      // by mistake
+    c.dispatch(Action.UP, 10 * S);
+    let v = c.view(10 * S);
+    expect(v.scores).toEqual([7, 0]);
+    expect(v.history[0].map((r) => r.balls)).toEqual([[7]]);
+    expect(v.shot_balls.balls).toEqual([]);
+    // Otherwise up is a new ball
+    shot(c, 11 * S);
+    c.dispatch(Action.UP, 14 * S);
+    v = c.view(14 * S);
+    expect(v.shot_balls.balls).toEqual([1]);
+    expect(v.history[0].map((r) => r.balls)).toEqual([[7]]);
+  });
+
+  it('Backspace / 0 takes back the balls of the current shot', () => {
+    const c = started();
+    expect(c.dispatch(Action.CLEAR, 3 * S)).toBe(false);
+    c.dispatch(Action.SHOT_DOWN, 3 * S);
+    c.dispatch(Action.ADD_1, 4 * S);
+    c.dispatch(Action.ADD_1, 4 * S);      // 2 reds
+    expect(c.dispatch(Action.CLEAR, 4 * S)).toBe(true);
+    let v = c.view(4 * S);
+    expect(v.scores).toEqual([0, 0]);
+    expect(v.shot_balls.balls).toEqual([]);
+    c.dispatch(Action.ADD_1, 4 * S);      // one red again, not three
+    expect(c.view(4 * S).scores).toEqual([1, 0]);
+    c.dispatch(Action.CLEAR, 4 * S);
+    c.dispatch(Action.SHOT_UP, 5 * S);    // nothing scored: turn passes
+    expect(c.view(5 * S).striker).toBe(1);
+    c.dispatch(Action.UNDO, 5 * S);       // the change of player
+    c.dispatch(Action.UNDO, 5 * S);       // the clear
+    expect(c.view(5 * S).scores).toEqual([1, 0]);
+    // Balls already in the history stay
+    const d = started();
+    d.dispatch(Action.ADD_4, 3 * S);
+    shot(d, 4 * S);
+    expect(d.dispatch(Action.CLEAR, 7 * S)).toBe(false);
+    expect(d.view(7 * S).scores).toEqual([4, 0]);
   });
 
   it('a click never touches the clocks', () => {

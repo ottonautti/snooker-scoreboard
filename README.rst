@@ -45,6 +45,8 @@ Space (hold)       Hold when the cue ball is struck, release when the table is
                    replaces one pressed just before it since the shot clock
                    was last reset: one shot, one ball (a fat finger). Reds are
                    the exception: pressing 1 again cycles 1, 2, 3 reds.
+Backspace / 0      Take back the balls of the current shot, before the shot
+                   clock resets.
 F                  Foul on the last shot: both clocks stop, 4 points for the
                    other player. Adjust and confirm as for a time foul.
 T                  Time foul. Starts by itself when the shot clock runs out:

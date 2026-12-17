@@ -125,12 +125,17 @@ export class Match {
     return this.scores[this.striker] + delta >= 0;
   }
 
-  // Points one by one: counts up or down the value of the last ball.
-  add(delta: number): void {
+  // No balls in the current shot, so ±1 can correct the last ball potted.
+  get can_fix_history(): boolean {
+    return !this.balls.length && this.visits[this.striker].length > 0;
+  }
+
+  // Points one by one: counts up or down the value of the last ball, in the
+  // current shot or, as a correction, in the history.
+  add(delta: number, history: boolean = false): void {
     console.assert(this.can_add(delta));
-    // Counting down after the shot corrects the history.
+    console.assert(!history || this.can_fix_history);
     const visits: number[][] = this.visits[this.striker];
-    const history: boolean = delta < 0 && !this.balls.length && visits.length > 0;
     const row: number[] = history ? visits[visits.length - 1] : this.balls;
     const value: number = (row.pop() ?? 0) + delta;
     if (value > MAX_ADD_POINTS)
@@ -141,7 +146,18 @@ export class Match {
       visits.pop();
       this.visit_pid = -1;
     }
-    this.add_score(delta);
+    // A correction is not something scored with this shot.
+    if (history)
+      this.scores[this.striker] += delta;
+    else
+      this.add_score(delta);
+  }
+
+  // Take back the balls of the current shot.
+  clear_shot(): void {
+    const points: number = this.balls.reduce((sum, value) => sum + value, 0);
+    this.balls = [];
+    this.add_score(-points);
   }
 
   // The value of a ball at once.

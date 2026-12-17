@@ -31,19 +31,24 @@
   // Where the balls of the current shot were before the latest update.
   let origins: Map<string, DOMRect> = new Map();
 
+  // Changes only when the balls do, not on every tick of the clocks.
+  const balls_key: string = $derived(JSON.stringify([view.shot_balls, view.history]));
+
   $effect.pre(() => {
-    void view;
+    void balls_key;
     origins = new Map([...document.querySelectorAll<HTMLElement>('.now .slot')].map(
       (e) => [e.dataset.key, e.getBoundingClientRect()]));
   });
 
   // A long break runs off the left of its row: fade the earliest balls.
+  // Offsets: not moved by a ball flying in.
   $effect(() => {
-    void view;
-    for (const row of document.querySelectorAll<HTMLElement>('.visit')) {
-      const first: Element = row.querySelector('.slot');
-      row.classList.toggle('long', !!first
-        && first.getBoundingClientRect().left < row.getBoundingClientRect().left + 1);
+    void balls_key;
+    for (const run of document.querySelectorAll<HTMLElement>('.visit .run')) {
+      const first: HTMLElement = run.firstElementChild as HTMLElement;
+      const last: HTMLElement = run.lastElementChild as HTMLElement;
+      const width: number = first ? last.offsetLeft + last.offsetWidth - first.offsetLeft : 0;
+      run.parentElement.classList.toggle('long', width > run.clientWidth + 1);
     }
   });
 

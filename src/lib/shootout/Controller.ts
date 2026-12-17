@@ -93,9 +93,10 @@ export class Controller {
   // Undo index right after a number key since the shot clock was last reset,
   // -1 if none.
   // Not saved.
-  private shot_pot: number = -1;
-  // Reds in that entry, 0 for a color.
-  private shot_reds: number = 0;
+  // Identified by the snapshot it made: any other change makes another one.
+  private shot_entry: { match: Match, reds: number } | null = null;
+  // Snapshot made by a correction of the history: ↑ may continue it.
+  private history_fix: Match | null = null;
   // Asking whether to reset the shot clock when resuming. Not saved.
   private resume_prompt: boolean = false;
   // Clocks stopped by us, to be resumed after the foul or the override.
@@ -103,7 +104,7 @@ export class Controller {
   // Shot button released while the clocks were stopped.
   private released: boolean = false;
   // Shot button held down: state to go back to if it turns out to be a tap.
-  private pending_press: { at: number, index: number, match: string, clocks: string } = null;
+  private pending_press: { at: number, index: number, match: string, clocks: string, entry: { match: Match, reds: number } | null } = null;
 
   constructor(store: Store = null, key: string = 'shootout-save') {
     this.store = store;
@@ -214,11 +215,25 @@ export class Controller {
     return true;
   }
 
+  // ↓ with no balls in the current shot corrects the last one potted, and so
+  // does ↑ right after it. Otherwise ↑ is the first point of a new ball.
   add_points(delta: number): boolean {
     if (!this.match.can_add(delta))
       return false;
+    const history: boolean = this.match.can_fix_history
+      && (delta < 0 || this.history_fix === this.match);
     this.push();
-    this.match.add(delta);
+    this.match.add(delta, history);
+    this.history_fix = history ? this.match : null;
+    return true;
+  }
+
+  // Backspace / 0: take back the balls of the current shot.
+  clear_shot(): boolean {
+    if (!this.match.balls.length)
+      return false;
+    this.push();
+    this.match.clear_shot();
     return true;
   }
 
@@ -350,9 +365,10 @@ export class Controller {
   // replaces one pressed right before it since the last reset of the shot
   // clock. A fat finger.
   private shot_number(points: number): boolean {
-    const replace: boolean = this.shot_pot === this.index;
+    const entry = this.shot_entry;
+    const replace: boolean = entry !== null && entry.match === this.match;
     // Except reds: up to three can go in together, 1 again cycles 1, 2, 3.
-    const reds: number = points !== 1 ? 0 : replace ? this.shot_reds % MAX_REDS_IN_SHOT + 1 : 1;
+    const reds: number = points !== 1 ? 0 : replace ? entry.reds % MAX_REDS_IN_SHOT + 1 : 1;
 
     if (replace)
       this.index--;
@@ -361,8 +377,7 @@ export class Controller {
         this.index++;
       return false;
     }
-    this.shot_pot = this.index;
-    this.shot_reds = reds;
+    this.shot_entry = { match: this.match, reds };
     return true;
   }
 
@@ -373,13 +388,15 @@ export class Controller {
       return false;
     if (!this.clocks.can_shot_press() || this.clocks.is_time_up(now))
       return false;
-    this.pending_press = { at: now, index: this.index, match: JSON.stringify(m), clocks: JSON.stringify(this.clocks) };
+    this.pending_press = { at: now, index: this.index, match: JSON.stringify(m), clocks: JSON.stringify(this.clocks), entry: this.shot_entry };
     // The break-off and using ball in hand are not undoable score changes;
     // update the current snapshot in place.
     if (m.can_start())
       m.start();
     m.shot_played();
     this.clocks.shot_press(now);
+    // A new strike: the next number is a new ball.
+    this.shot_entry = null;
     return true;
   }
 
@@ -394,12 +411,18 @@ export class Controller {
       return false;
     // Points entered meanwhile mean that it was not.
     if (pending && pending.index === this.index && now - pending.at < TAP_GUARD_MS) {
+      const was: Match = this.match;
       this.stack[this.index] = Match.from_json(JSON.parse(pending.match));
       this.clocks = Clocks.from_json(JSON.parse(pending.clocks));
+      // Still the same shot clock: a number may replace the entry as before.
+      if (pending.entry && pending.entry.match === was)
+        this.shot_entry = { match: this.match, reds: pending.entry.reds };
+      if (this.history_fix === was)
+        this.history_fix = this.match;
       return true;
     }
     this.clocks.shot_release(now);
-    this.shot_pot = -1;
+    this.shot_entry = null;
     if (this.clocks.shot_state === 'counting' && this.match.shot_clock_reset())
       this.set_striker(this.match.opponent);
     return true;
@@ -575,6 +598,9 @@ export class Controller {
     }
 
     switch (action) {
+    case Action.CLEAR:
+      changed = this.clear_shot();
+      break;
     case Action.SHOT_DOWN:
       changed = this.shot_down(now);
       break;

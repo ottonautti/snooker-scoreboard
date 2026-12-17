@@ -17,6 +17,7 @@ export enum Action {
   ADD_5 = 'add-5',
   ADD_6 = 'add-6',
   ADD_7 = 'add-7',
+  CLEAR = 'clear',             // take back the balls of the current shot
   ENTER = 'enter',             // OK: after time up end frame; tie: confirm winner
   TIME_FOUL = 'time-foul',     // start a time foul, confirmed by any other action
   FOUL = 'foul',               // foul on the last shot, confirmed like a time foul
