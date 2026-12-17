@@ -19,6 +19,7 @@ export enum Action {
   ADD_7 = 'add-7',
   ENTER = 'enter',             // OK: after time up end frame; tie: confirm winner
   TIME_FOUL = 'time-foul',     // start a time foul, confirmed by any other action
+  FOUL = 'foul',               // foul on the last shot, confirmed like a time foul
   UNDO = 'undo',
   REDO = 'redo',
   PAUSE = 'pause',

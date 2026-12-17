@@ -7,7 +7,7 @@ import { Action, add_points } from '../input/actions.ts';
 import { Clocks } from './Clocks.ts';
 import { Match } from './Match.ts';
 import type { Phase } from './Match.ts';
-import { FRAME_MS, FRAME_WARN_MS, MAX_FOUL_POINTS, SHOT_WARN_MS, TAP_GUARD_MS, TIME_FOUL_GUARD_MS, TIME_FOUL_POINTS } from './rules.ts';
+import { FRAME_MS, FRAME_WARN_MS, MAX_FOUL_POINTS, MIN_FOUL_POINTS, SHOT_WARN_MS, TAP_GUARD_MS, TIME_FOUL_GUARD_MS, TIME_FOUL_POINTS } from './rules.ts';
 
 export interface Store {
   getItem(key: string): string | null;
@@ -22,8 +22,9 @@ export interface View {
   scores: number[];
   striker: number;            // -1 when nobody is at the table
   selected: number;           // tie: player selected as the winner, or -1
-  preview: number;            // time foul: player whose score includes the pending penalty, or -1
-  foul_penalty: number;       // time foul awaiting confirmation: penalty points, or 0
+  preview: number;            // foul: player whose score includes the pending penalty, or -1
+  foul_title: string;         // foul awaiting confirmation, or empty
+  foul_penalty: number;       // its penalty points, or 0
   phase: Phase;
   winner: number;
   paused: boolean;
@@ -36,6 +37,15 @@ export interface View {
   banner: string;
   banner_level: Level;
   hint: string;
+}
+
+// A foul being entered. Both clocks are stopped until it is confirmed.
+interface Foul {
+  title: string;
+  pid: number;                // receives the penalty
+  penalty: number;
+  min: number;
+  time: boolean;              // time foul
 }
 
 const SAVE_VERSION: number = 1;
@@ -56,13 +66,16 @@ export class Controller {
   private key: string;
   // Blue ball winner selected but not yet confirmed. Not saved.
   private tie_choice: number = -1;
-  // Time foul penalty awaiting confirmation, 0 if none. Not saved.
-  private foul_penalty: number = 0;
-  // Keys for the time foul are ignored until this time.
+  // Foul awaiting confirmation. Not saved.
+  private pending_foul: Foul = null;
+  // Keys for the foul are ignored until this time.
   private foul_guard_until: number = 0;
   // Frame clock override being edited: new remaining time, null if none.
   private clock_edit: number = null;
-  private resume_after_edit: boolean = false;
+  // Clocks stopped by us, to be resumed after the foul or the override.
+  private resume_after: boolean = false;
+  // Shot button released while the clocks were stopped.
+  private released: boolean = false;
   // Shot button held down: state to go back to if it turns out to be a tap.
   private pending_press: { at: number, match: string, clocks: string } = null;
 
@@ -80,8 +93,10 @@ export class Controller {
     this.index = 0;
     this.clocks = new Clocks();
     this.tie_choice = -1;
-    this.foul_penalty = 0;
+    this.pending_foul = null;
     this.clock_edit = null;
+    this.resume_after = false;
+    this.released = false;
     this.pending_press = null;
     this.save();
   }
@@ -129,7 +144,7 @@ export class Controller {
 
   private sync_clocks(now: number): void {
     this.tie_choice = -1;
-    this.foul_penalty = 0;
+    this.pending_foul = null;
     if (this.match.phase === 'tie' || this.match.phase === 'over')
       this.clocks.finish(now);
     else
@@ -196,11 +211,68 @@ export class Controller {
     return true;
   }
 
-  // Time foul: starts by itself when the shot clock runs out, or by hand. The
-  // marker adjusts the penalty (5, or the value of the ball on) and confirms.
-  // The opponent then comes to the table with the penalty and ball in hand.
+  // Stop both clocks while the marker deals with something.
+  private stop_clocks(now: number): void {
+    this.released = false;
+    this.resume_after = this.clocks.can_pause() && !this.clocks.paused;
+    if (this.resume_after)
+      this.clocks.toggle_pause(now);
+  }
 
-  // Call regularly. Returns true if a time foul started.
+  private resume_clocks(now: number): void {
+    if (this.resume_after)
+      this.clocks.toggle_pause(now);
+    this.resume_after = false;
+    if (this.released)
+      this.shot_up(now);
+    this.released = false;
+  }
+
+  // Fouls: both clocks stop, the penalty is shown on the score of the player
+  // who receives it, and the marker adjusts and confirms it. That player then
+  // comes to the table with ball in hand and a full shot clock.
+
+  get foul_pending(): boolean {
+    return this.pending_foul !== null;
+  }
+
+  private open_foul(foul: Foul, now: number): boolean {
+    if (this.foul_pending || !this.match.can_foul())
+      return false;
+    this.pending_foul = foul;
+    this.foul_guard_until = 0;
+    this.pending_press = null;
+    this.stop_clocks(now);
+    return true;
+  }
+
+  // Foul on the last shot, also while the balls are still running.
+  start_foul(now: number, penalty: number = MIN_FOUL_POINTS): boolean {
+    if (this.match.last_shooter < 0)
+      return false;
+    return this.open_foul({
+      title: 'Foul',
+      pid: 1 - this.match.last_shooter,
+      penalty: Math.max(MIN_FOUL_POINTS, penalty),
+      min: MIN_FOUL_POINTS,
+      time: false,
+    }, now);
+  }
+
+  start_time_foul(now: number): boolean {
+    if (this.clocks.is_time_up(now))
+      return false;
+    return this.open_foul({
+      title: 'Time foul',
+      pid: this.match.opponent,
+      penalty: TIME_FOUL_POINTS,
+      min: TIME_FOUL_POINTS,
+      time: true,
+    }, now);
+  }
+
+  // Call regularly: a time foul starts by itself when the shot clock runs out.
+  // Returns true if it did.
   tick(now: number): boolean {
     if (this.clocks.foul_waived || this.clocks.paused || !this.clocks.is_shot_expired(now))
       return false;
@@ -210,55 +282,39 @@ export class Controller {
     return true;
   }
 
-  get time_foul_pending(): boolean {
-    return this.foul_penalty > 0;
+  // Points for a player who comes to the table after the other one's shot are
+  // a foul, any others are added as they are.
+  private enter_points(points: number, now: number): boolean {
+    if (this.match.incoming)
+      return this.start_foul(now, points);
+    return this.add_points(points);
   }
 
-  start_time_foul(now: number): boolean {
-    if (this.time_foul_pending || !this.match.can_time_foul() || this.clocks.is_time_up(now))
-      return false;
-    this.foul_penalty = TIME_FOUL_POINTS;
-    this.foul_guard_until = 0;
+  private adjust_foul(delta: number): void {
+    const f: Foul = this.pending_foul;
+    f.penalty = Math.min(MAX_FOUL_POINTS, Math.max(f.min, f.penalty + delta));
+  }
+
+  private cancel_foul(now: number): boolean {
+    // Do not start a time foul again for this shot.
+    if (this.pending_foul.time)
+      this.clocks.foul_waived = true;
+    this.pending_foul = null;
+    this.resume_clocks(now);
     return true;
   }
 
-  adjust_time_foul(delta: number): boolean {
-    const penalty: number = Math.min(MAX_FOUL_POINTS, Math.max(TIME_FOUL_POINTS, this.foul_penalty + delta));
-    if (!this.time_foul_pending || penalty === this.foul_penalty)
+  private confirm_foul(now: number): boolean {
+    if (now < this.foul_guard_until)
       return false;
-    this.foul_penalty = penalty;
+    const f: Foul = this.pending_foul;
+    this.pending_foul = null;
+    this.push();
+    this.match.foul(f.pid, f.penalty);
+    this.released = false;
+    this.resume_clocks(now);
+    this.clocks.restart_shot(now);
     return true;
-  }
-
-  cancel_time_foul(): boolean {
-    if (!this.time_foul_pending)
-      return false;
-    this.foul_penalty = 0;
-    // Do not start it again for this shot.
-    this.clocks.foul_waived = true;
-    return true;
-  }
-
-  confirm_time_foul(now: number): boolean {
-    if (!this.time_foul_pending || now < this.foul_guard_until)
-      return false;
-    const penalty: number = this.foul_penalty;
-    this.foul_penalty = 0;
-    // The foul counts even if the frame time ran out before confirming it.
-    if (this.match.can_time_foul()) {
-      this.push();
-      this.match.time_foul(penalty);
-      this.clocks.restart_shot(now);
-    }
-    return true;
-  }
-
-  // Shortcut used by tests and touch input.
-  time_foul(now: number, penalty: number = TIME_FOUL_POINTS): boolean {
-    if (!this.start_time_foul(now))
-      return false;
-    this.adjust_time_foul(penalty - TIME_FOUL_POINTS);
-    return this.confirm_time_foul(now);
   }
 
   // Shot button pressed: cue ball struck.
@@ -313,16 +369,14 @@ export class Controller {
 
   can_edit_clock(): boolean {
     const phase: Phase = this.match.phase;
-    return !this.clock_editing && !this.time_foul_pending && (phase === 'ready' || phase === 'play');
+    return !this.clock_editing && !this.foul_pending && (phase === 'ready' || phase === 'play');
   }
 
   start_clock_edit(now: number): boolean {
     if (!this.can_edit_clock())
       return false;
     this.clock_edit = Math.ceil(this.clocks.frame_remaining(now) / 1000) * 1000;
-    this.resume_after_edit = this.clocks.can_pause() && !this.clocks.paused;
-    if (this.resume_after_edit)
-      this.clocks.toggle_pause(now);
+    this.stop_clocks(now);
     this.save();
     return true;
   }
@@ -331,9 +385,7 @@ export class Controller {
     if (apply)
       this.clocks.set_frame_remaining(this.clock_edit, now);
     this.clock_edit = null;
-    if (this.resume_after_edit)
-      this.clocks.toggle_pause(now);
-    this.resume_after_edit = false;
+    this.resume_clocks(now);
   }
 
   // Everything but the arrows, enter and menu (Esc) is ignored.
@@ -347,6 +399,8 @@ export class Controller {
 
     if (action === Action.ENTER || action === Action.MENU)
       this.end_clock_edit(action === Action.ENTER, now);
+    else if (action === Action.SHOT_UP)
+      this.released = true;
     else if (steps[action])
       this.clock_edit = Math.min(FRAME_MS, Math.max(0, this.clock_edit + steps[action]));
   }
@@ -357,8 +411,8 @@ export class Controller {
     let changed: boolean;
     if (this.clock_editing)
       changed = false;
-    else if (this.time_foul_pending)
-      changed = this.confirm_time_foul(now);
+    else if (this.foul_pending)
+      changed = this.confirm_foul(now);
     else if (this.match.phase === 'tie')
       changed = this.pick_winner(pid);
     else
@@ -375,25 +429,28 @@ export class Controller {
     return true;
   }
 
-  // While a time foul is pending, every action goes to it: up/down adjust,
-  // menu (Esc) cancels, anything else confirms.
-  private dispatch_time_foul(action: Action, now: number): boolean {
+  // While a foul is pending, every action goes to it: up/down adjust, menu
+  // (Esc) cancels, anything else confirms.
+  private dispatch_foul(action: Action, now: number): boolean {
+    if (action === Action.SHOT_UP) {
+      // Release of a key held since before the foul.
+      this.released = true;
+      return true;
+    }
     if (now < this.foul_guard_until && action !== Action.MENU)
       return true;
+
     switch (action) {
     case Action.UP:
-      this.adjust_time_foul(1);
+      this.adjust_foul(1);
       return true;
     case Action.DOWN:
-      this.adjust_time_foul(-1);
+      this.adjust_foul(-1);
       return true;
     case Action.MENU:
-      return this.cancel_time_foul();
-    case Action.SHOT_UP:
-      // Release of a key held before the time foul started.
-      return true;
+      return this.cancel_foul(now);
     default:
-      return this.confirm_time_foul(now);
+      return this.confirm_foul(now);
     }
   }
 
@@ -408,15 +465,15 @@ export class Controller {
       return true;
     }
 
-    if (this.time_foul_pending) {
-      changed = this.dispatch_time_foul(action, now);
+    if (this.foul_pending) {
+      changed = this.dispatch_foul(action, now);
       this.save();
       return changed;
     }
 
     const points: number = add_points(action);
     if (points) {
-      changed = this.add_points(points);
+      changed = this.enter_points(points, now);
       if (changed)
         this.save();
       return changed;
@@ -436,7 +493,7 @@ export class Controller {
       break;
     }
     case Action.UP:
-      changed = this.add_points(1);
+      changed = this.enter_points(1, now);
       break;
     case Action.DOWN:
       changed = this.add_points(-1);
@@ -449,6 +506,9 @@ export class Controller {
       break;
     case Action.TIME_FOUL:
       changed = this.start_time_foul(now);
+      break;
+    case Action.FOUL:
+      changed = this.start_foul(now);
       break;
     case Action.UNDO:
       changed = this.undo(now);
@@ -509,7 +569,7 @@ export class Controller {
     }
 
     // Frozen at zero while the time foul is being dealt with.
-    if (this.time_foul_pending) {
+    if (this.pending_foul?.time) {
       shot_text = '0';
       shot_level = 'expired';
       shot_fraction = 0;
@@ -526,10 +586,10 @@ export class Controller {
       banner = 'Set clock';
       banner_level = 'edit';
       hint = '↑ / ↓: seconds, ← / →: minutes, Enter: apply, Esc: cancel';
-    } else if (this.time_foul_pending) {
-      preview = m.opponent;
-      scores[preview] += this.foul_penalty;
-      hint = `+${this.foul_penalty} ${m.names[preview]} — ↑ / ↓: adjust, any key: confirm, Esc: cancel`;
+    } else if (this.pending_foul) {
+      preview = this.pending_foul.pid;
+      scores[preview] += this.pending_foul.penalty;
+      hint = `+${this.pending_foul.penalty} ${m.names[preview]} — ↑ / ↓: adjust, any key: confirm, Esc: cancel`;
     } else if (m.phase === 'over') {
       banner = `${m.names[m.winner]} wins`;
       banner_level = 'ok';
@@ -563,10 +623,11 @@ export class Controller {
       striker: playing ? m.striker : -1,
       selected: m.phase === 'tie' ? this.tie_choice : -1,
       preview,
-      foul_penalty: this.foul_penalty,
+      foul_title: this.pending_foul?.title ?? '',
+      foul_penalty: this.pending_foul?.penalty ?? 0,
       phase: m.phase,
       winner: m.winner,
-      paused: c.paused && !this.clock_editing,
+      paused: c.paused && !this.clock_editing && !this.foul_pending,
       time_up,
       frame_text: format_clock(frame_remaining),
       frame_level,

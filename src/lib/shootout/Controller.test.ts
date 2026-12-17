@@ -94,8 +94,9 @@ describe('Controller', () => {
   it('foul: points for the incoming player, ball in hand until they play', () => {
     const c = started();
     shot(c, 3 * S);
-    for (let i = 0; i < 4; i++)
-      c.dispatch(Action.UP, 6 * S);
+    c.dispatch(Action.ADD_4, 6 * S);
+    expect(c.view(6 * S).foul_title).toBe('Foul');
+    c.dispatch(Action.ENTER, 6 * S);
     let v = c.view(6 * S);
     expect(v.scores).toEqual([0, 4]);
     expect(v.banner).toBe('Ball in hand');
@@ -217,7 +218,7 @@ describe('Controller', () => {
     expect(c.tick(36 * S)).toBe(true);
   });
 
-  it('a time foul before the hooter counts when confirmed after it', () => {
+  it('a time foul stops both clocks until confirmed', () => {
     const c = started();
     shot(c, 10 * MIN - 13 * S);          // 10 s shot clock ends at 9:59
     expect(c.tick(10 * MIN - S)).toBe(true);
@@ -225,7 +226,79 @@ describe('Controller', () => {
     const v = c.view(10 * MIN + S);
     expect(v.scores).toEqual([5, 0]);
     expect(v.phase).toBe('play');
-    expect(v.banner).toBe('Time up');
+    expect(v.frame_text).toBe('0:01');
+    expect(v.shot_text).toBe('10');
+    expect(v.banner).toBe('Ball in hand');
+  });
+
+  it('a foul stops both clocks until confirmed, then a full shot clock', () => {
+    const c = started();
+    shot(c, 3 * S);                       // table ready at 5 s, Bob to the table
+    c.dispatch(Action.ADD_6, 7 * S);
+    let v = c.view(MIN);
+    expect(v.scores).toEqual([0, 6]);
+    expect(v.preview).toBe(1);
+    expect(v.frame_text).toBe('9:53');
+    expect(v.shot_text).toBe('13');
+    expect(v.paused).toBe(false);
+    c.dispatch(Action.UP, MIN);
+    c.dispatch(Action.UP, MIN);
+    c.dispatch(Action.ENTER, MIN);
+    v = c.view(MIN + 2 * S);
+    expect(v.scores).toEqual([0, 7]);
+    expect(v.striker).toBe(1);
+    expect(v.frame_text).toBe('9:51');
+    expect(v.shot_text).toBe('13');
+    expect(v.banner).toBe('Ball in hand');
+    // Further points correct the score, without another foul
+    c.dispatch(Action.DOWN, MIN + 2 * S);
+    c.dispatch(Action.UP, MIN + 2 * S);
+    expect(c.view(MIN + 2 * S).foul_title).toBe('');
+    expect(c.view(MIN + 2 * S).scores).toEqual([0, 7]);
+  });
+
+  it('F while the shot button is held', () => {
+    for (const release_first of [true, false]) {
+      const c = started();
+      c.dispatch(Action.SHOT_DOWN, 3 * S);
+      c.dispatch(Action.FOUL, 5 * S);
+      if (release_first)
+        c.dispatch(Action.SHOT_UP, 6 * S);
+      expect(c.view(MIN).scores).toEqual([0, 4]);
+      c.dispatch(Action.ENTER, MIN);
+      if (!release_first)
+        c.dispatch(Action.SHOT_UP, MIN);
+      const v = c.view(MIN);
+      expect(v.striker).toBe(1);
+      expect(v.scores).toEqual([0, 4]);
+      expect(v.frame_text).toBe('9:55');
+      expect(v.shot_text).toBe('15');
+      expect(v.banner).toBe('Ball in hand');
+    }
+  });
+
+  it('a cancelled foul carries on as if it was not entered', () => {
+    const c = started();
+    c.dispatch(Action.SHOT_DOWN, 3 * S);
+    c.dispatch(Action.FOUL, 5 * S);
+    c.dispatch(Action.SHOT_UP, 6 * S);
+    c.dispatch(Action.MENU, 10 * S);
+    const v = c.view(11 * S);
+    expect(v.scores).toEqual([0, 0]);
+    expect(v.striker).toBe(1);
+    expect(v.frame_text).toBe('9:54');
+    expect(v.shot_text).toBe('14');
+  });
+
+  it('a foul on the last shot after time up still counts', () => {
+    const c = started();
+    c.dispatch(Action.SHOT_DOWN, 10 * MIN - S);
+    c.dispatch(Action.SHOT_UP, 10 * MIN + S);
+    c.dispatch(Action.FOUL, 10 * MIN + 2 * S);
+    c.dispatch(Action.OTHER, 10 * MIN + 3 * S);
+    expect(c.view(10 * MIN + 3 * S).banner).toBe('Time up');
+    c.dispatch(Action.ENTER, 10 * MIN + 4 * S);
+    expect(c.view(10 * MIN + 4 * S).winner).toBe(1);
   });
 
   it('frame clock override: both clocks stop, Enter applies and resumes', () => {
@@ -291,6 +364,7 @@ describe('Controller', () => {
     // After a foul: select the opponent and give the penalty
     c.dispatch(Action.RIGHT, 4 * S);
     c.dispatch(Action.ADD_4, 4 * S);
+    c.dispatch(Action.ENTER, 4 * S);
     expect(c.view(4 * S).banner).toBe('Ball in hand');
     expect(c.view(4 * S).scores).toEqual([1, 4]);
   });

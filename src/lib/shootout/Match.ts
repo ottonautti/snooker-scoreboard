@@ -19,8 +19,6 @@
 // penalty points before they play: points for a player who did not play the
 // last shot are foul points, and every foul gives ball in hand.
 
-import { TIME_FOUL_POINTS } from './rules.ts';
-
 export type Phase = 'ready' | 'play' | 'tie' | 'over';
 
 export class Match {
@@ -119,16 +117,23 @@ export class Match {
     }
   }
 
-  can_time_foul(): boolean {
+  // Has the striker come to the table after the other player's shot, without
+  // points or a shot of their own yet? Points for them now are foul points.
+  get incoming(): boolean {
+    return this.phase === 'play' && !this.shot_in_turn && !this.ball_in_hand
+      && this.last_shooter === this.opponent;
+  }
+
+  can_foul(): boolean {
     return this.phase === 'play';
   }
 
-  // Shot clock ran out: the opponent comes to the table with the penalty and
-  // ball in hand.
-  time_foul(points: number = TIME_FOUL_POINTS): void {
-    console.assert(this.can_time_foul());
-    this.set_striker(this.opponent);
-    // The striker never played, so the last shot may be the opponent's own.
+  // Foul by the other player: pid comes to the table with the penalty and ball
+  // in hand.
+  foul(pid: number, points: number): void {
+    console.assert(this.can_foul());
+    if (pid !== this.striker)
+      this.set_striker(pid);
     this.shot_in_turn = false;
     this.add(points);
   }

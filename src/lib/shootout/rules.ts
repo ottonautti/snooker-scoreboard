@@ -13,6 +13,8 @@ export const SHOT_MS_SECOND: number = 10 * 1000;
 // Penalty for running out the shot clock: 5, or the value of the ball on if
 // higher. The marker adjusts it before confirming.
 export const TIME_FOUL_POINTS: number = 5;
+// Minimum penalty for any other foul.
+export const MIN_FOUL_POINTS: number = 4;
 export const MAX_FOUL_POINTS: number = 7;
 
 // Number keys add up to this many points at once (the value of a ball).

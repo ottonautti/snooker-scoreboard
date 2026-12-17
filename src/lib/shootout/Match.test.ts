@@ -64,7 +64,7 @@ describe('Match', () => {
 
   it('time foul: opponent to the table with 5 and ball in hand', () => {
     const m = playing();
-    m.time_foul();
+    m.foul(1, 5);
     expect(m.scores).toEqual([0, 5]);
     expect(m.striker).toBe(1);
     expect(m.ball_in_hand).toBe(true);
@@ -72,7 +72,7 @@ describe('Match', () => {
 
   it('time foul with a higher ball on', () => {
     const m = playing();
-    m.time_foul(7);
+    m.foul(1, 7);
     expect(m.scores).toEqual([0, 7]);
   });
 

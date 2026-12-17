@@ -54,10 +54,10 @@
 
   <div class='center' onpointerdown={shot_down} onpointerup={shot_up} onpointercancel={shot_up} onpointerleave={shot_up}>
     <div class='frame-clock level-{view.frame_level}'>{view.frame_text}</div>
-    {#if view.foul_penalty}
-      <div class='time-foul'>Time<br>foul</div>
+    {#if view.foul_title}
+      <div class='foul'>{#each view.foul_title.split(' ') as word}<div>{word}</div>{/each}</div>
     {/if}
-    <div class='shot shot-{view.shot_level}' class:small={view.foul_penalty > 0}>
+    <div class='shot shot-{view.shot_level}' class:small={view.foul_title !== ''}>
       <div class='shot-clock'>{view.shot_level === 'held' ? '•' : view.shot_text}</div>
       <div class='shot-bar'><div style='width: {view.shot_fraction * 100}%'></div></div>
     </div>
@@ -223,7 +223,7 @@
     font-size: min(13vw, 28vh);
   }
 
-  .time-foul {
+  .foul {
     font-size: min(8.5vw, 16vh);
     line-height: 1;
     color: #ff2a2a;

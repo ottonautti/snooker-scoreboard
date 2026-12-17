@@ -51,9 +51,9 @@
     if (page !== 'board')
       return false;
 
-    // Setting the frame clock and a pending time foul take every key,
+    // Setting the frame clock and a pending foul take every key,
     // including Esc. Holding an arrow runs the clock setting.
-    if ((controller.clock_editing || controller.time_foul_pending) && !show_menu && !show_help) {
+    if ((controller.clock_editing || controller.foul_pending) && !show_menu && !show_help) {
       if (!repeat || (controller.clock_editing && action !== Action.ENTER))
         update(controller.dispatch(action, Date.now()));
       return true;

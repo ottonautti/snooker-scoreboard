@@ -132,11 +132,13 @@ export class Clocks {
     this._start_shot(now);
   }
 
-  // After a time foul the incoming player's clock starts right away.
+  // After a foul the incoming player gets a full shot clock.
   restart_shot(now: number): void {
-    if (!this.started || this.finished || this.paused)
+    if (!this.started || this.finished)
       return;
     this._start_shot(now);
+    if (this.paused)
+      this.shot.stop(now);
   }
 
   private _start_shot(now: number): void {
