@@ -1,65 +1,43 @@
 .. SPDX-License-Identifier: AGPL-3.0-or-later
 .. SPDX-FileCopyrightText: 2022 Jani Nikula <jani@nikula.org>
 
-Groovescore Snooker Scoreboard
-==============================
+Snooker Shoot Out Scoreboard
+============================
 
-Groovescore is a web application for keeping the score of a game of snooker.
+A web scoreboard for the WST Snooker Shoot Out format, built for a marker who
+also referees and a laptop screen read from several meters away.
 
-Launch the latest release of `Groovescore`_.
+Launch the latest release of the `scoreboard`_. See the `GitHub project page`_
+for the rules, the keys and how to mark a frame.
 
 Features
 --------
 
-* Free as in beer, free as in freedom, and always will be.
+* 10-minute frame clock and 15 s / 10 s shot clock, driven by one hold-to-play
+  button.
 
-* Preserves your privacy. All data is stored in browser local storage only, and
-  never sent anywhere.
+* One-key time foul, automatic *ball in hand* display after fouls.
 
-* Fairly simple and self-explanatory single-page application.
+* Huge, minimal, high-contrast display.
 
-* After launching, internet connection is not required.
+* Unlimited undo and redo of scores, without rewinding the clocks.
 
-* Touch, mouse and keyboard input.
+* Autosave: a frame in progress survives a browser reload.
 
-* Unlimited undo and redo.
-
-* Autosave of last three games.
-
-* Game and frame statistics.
-
-* Manual score and ball count edit.
-
-* Currently works best in tablet size screens in landscape.
-
-Three-Player Snooker
---------------------
-
-Looking for a three-player version? See `Piste on Piste`_.
-
-.. _Piste on Piste: https://pop.groovescore.app
+* All data is stored in browser local storage only, and never sent anywhere.
 
 License
 -------
 
-Groovescore is free software, released under the `GNU Affero General Public
-License v3.0 or later`_ (AGPL-3.0-or-later).
+Free software, released under the `GNU Affero General Public License v3.0 or
+later`_ (AGPL-3.0-or-later). Based on the Groovescore snooker scoreboard by
+Jani Nikula.
 
-Contact
--------
-
-If you have any issues, questions or comments about the scoreboard app, please
-see the `GitHub project page`_.
-
-.. warning::
-
-   Groovescore is still in early stages of development.
-
-.. _Groovescore: latest.html
+.. _scoreboard: latest.html
 
 .. _GNU Affero General Public License v3.0 or later: https://spdx.org/licenses/AGPL-3.0-or-later.html
 
-.. _GitHub project page: https://github.com/groovescore/snooker-scoreboard
+.. _GitHub project page: https://github.com/ottonautti/snooker-scoreboard
 
 
 .. toctree::

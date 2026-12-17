@@ -1,41 +1,80 @@
-Groovescore Snooker Scoreboard Web App
-======================================
+Snooker Shoot Out Scoreboard
+============================
 
-Groovescore is a web application for keeping the score of a game of snooker.
+A web scoreboard for snooker played under the WST Snooker Shoot Out format:
+one ten-minute frame, a shot clock, and ball in hand after every foul.
 
-See the `documentation`_ for features. Launch the latest release of
-`Groovescore`_. Additionally, there's a `development version`_ of the app built
-from current main branch.
+It is built for a single marker who also referees, running the app on a laptop
+that players read from several meters away: huge numbers, nothing else on the
+screen, and keyboard control. Balls are not tracked; the marker respots them
+and enters the points one at a time.
 
-The scoreboard app is a single-page application written in TypeScript and
-`Svelte 5`_.
+Forked from the `Groovescore`_ snooker scoreboard by Jani Nikula. Written in
+TypeScript and `Svelte 5`_.
+
+.. _Groovescore: https://github.com/groovescore/snooker-scoreboard
 
 .. _Svelte 5: https://svelte.dev/
 
-.. _documentation: https://groovescore.app
+Rules
+-----
 
-.. _Groovescore: https://groovescore.app/latest.html
+* The frame lasts 10 minutes, counted from the break-off.
+* Shot clock: 15 seconds per shot for the first 5 minutes, 10 seconds after.
+* Running out the shot clock is a foul: 5 points, or the value of the ball on.
+* Every foul gives the opponent ball in hand.
+* A shot played before time runs out counts.
+* Level scores are settled with a blue ball shoot-out, which the marker
+  referees and then enters the winner.
 
-.. _development version: https://groovescore.app/main
+Marking a frame
+---------------
 
-Three-Player Snooker
---------------------
+=================  ===========================================================
+Key                Action
+=================  ===========================================================
+Space (hold)       Hold when the cue ball is struck, release when the table is
+                   ready: the shot clock resets. Holds under 0.5 s are ignored
+                   as accidental taps. The first hold is the break-off and
+                   starts the frame clock.
+← / 1, → / 2       Bring the left or right player to the table. Before the
+                   break-off this picks who breaks. Blue ball: select winner.
+↑ / ↓              Add or remove a point for the player at the table.
+T                  Time foul: opponent to the table with 5 points and ball in
+                   hand. Add any extra with ↑ if the ball on is worth more.
+Enter              After time up: end the frame. Blue ball: confirm winner.
+Z / Y              Undo / redo scores and turns. The clocks are never rewound.
+P                  Pause / resume both clocks.
+Esc                Menu: pause, end frame now, new match, full screen.
+?                  Key help.
+=================  ===========================================================
 
-Looking for a three-player version? See `Piste on Piste`_.
+Fouls are not entered as such: after a foul, select the other player and give
+them the penalty points with ↑ before they play. Points given before a
+player's first shot of the turn are foul points, and the board shows *ball in
+hand* until the next shot.
 
-.. _Piste on Piste: https://github.com/groovescore/piste-on-piste
+A frame in progress is saved in the browser and restored on reload.
+
+Input goes through a small set of abstract actions (``src/lib/input``), so a
+remote control can be added later without touching the game logic.
+
+Development
+-----------
+
+::
+
+  npm install
+  npm run dev       # development server
+  npm test          # unit tests (vitest)
+  npm run check     # type check
+  npm run build
 
 License
 -------
 
-The scoreboard app is free software, released under the `GNU Affero General
-Public License v3.0 or later`_ (AGPL-3.0-or-later).
+Free software, released under the `GNU Affero General Public License v3.0 or
+later`_ (AGPL-3.0-or-later).
 
 .. _GNU Affero General Public License v3.0 or later:
   https://spdx.org/licenses/AGPL-3.0-or-later.html
-
-Contact
--------
-
-Please use GitHub issues for any questions, comments, or bug reports you might
-have.

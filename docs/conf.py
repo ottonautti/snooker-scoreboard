@@ -6,7 +6,7 @@
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
-project = 'Groovescore'
+project = 'Snooker Shoot Out Scoreboard'
 copyright = '2022-2024, Jani Nikula'
 author = 'Jani Nikula'
 

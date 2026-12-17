@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// Score and turn state of a single shoot-out frame.
+//
+// Pure data and transitions, no clocks. Score and striker changes are
+// undoable: the controller keeps a stack of Match snapshots.
+//
+//   ready --start()--> play --end_frame()--> over
+//                        |                    ^
+//                        +--(level)--> tie ---+ set_winner()
+//
+// Balls are not tracked: the marker is also the referee, respots the balls and
+// enters the points one at a time for the selected striker.
+//
+// Fouls are not entered as such. After a foul the marker selects the other
+// player and gives them the penalty points before they play: points scored by
+// a striker before their first shot are foul points, and every foul gives ball
+// in hand.
+
+import { TIME_FOUL_POINTS } from './rules.ts';
+
+export type Phase = 'ready' | 'play' | 'tie' | 'over';
+
+export class Match {
+  names: string[] = ['', ''];
+  scores: number[] = [0, 0];
+  breaker: number = 0;
+  striker: number = 0;
+  phase: Phase = 'ready';
+  // Has the striker played a shot since coming to the table?
+  shot_in_turn: boolean = false;
+  // Net points the striker received before their first shot of the turn.
+  foul_points: number = 0;
+  // Striker has ball in hand after a foul, until they play.
+  ball_in_hand: boolean = false;
+  winner: number = -1;
+
+  constructor(names: string[] = ['', ''], breaker: number = 0) {
+    this.names = [...names];
+    this.breaker = breaker;
+    this.striker = breaker;
+  }
+
+  static from_json(source: object): Match {
+    const m = new Match();
+    Object.assign(m, source);
+    m.names = [...m.names];
+    m.scores = [...m.scores];
+    return m;
+  }
+
+  clone(): Match {
+    return Match.from_json(JSON.parse(JSON.stringify(this)));
+  }
+
+  get opponent(): number {
+    return 1 - this.striker;
+  }
+
+  get level(): boolean {
+    return this.scores[0] === this.scores[1];
+  }
+
+  get leader(): number {
+    if (this.level)
+      return -1;
+    return this.scores[0] > this.scores[1] ? 0 : 1;
+  }
+
+  // Break-off played.
+  can_start(): boolean {
+    return this.phase === 'ready';
+  }
+
+  start(): void {
+    console.assert(this.can_start());
+    this.phase = 'play';
+  }
+
+  // The striker played a shot; ball in hand, if any, has been used.
+  shot_played(): void {
+    this.shot_in_turn = true;
+    this.ball_in_hand = false;
+  }
+
+  can_set_striker(pid: number): boolean {
+    return (this.phase === 'ready' || this.phase === 'play') && pid !== this.striker;
+  }
+
+  set_striker(pid: number): void {
+    console.assert(this.can_set_striker(pid));
+    this.striker = pid;
+    // Before the break-off, this changes who breaks.
+    if (this.phase === 'ready')
+      this.breaker = pid;
+    this.shot_in_turn = false;
+    this.foul_points = 0;
+    this.ball_in_hand = false;
+  }
+
+  can_add(delta: number): boolean {
+    if (this.phase !== 'play')
+      return false;
+    return this.scores[this.striker] + delta >= 0;
+  }
+
+  add(delta: number): void {
+    console.assert(this.can_add(delta));
+    this.scores[this.striker] += delta;
+    if (!this.shot_in_turn) {
+      this.foul_points += delta;
+      this.ball_in_hand = this.foul_points > 0;
+    }
+  }
+
+  can_time_foul(): boolean {
+    return this.phase === 'play';
+  }
+
+  // Shot clock ran out: the opponent comes to the table with the penalty and
+  // ball in hand.
+  time_foul(): void {
+    console.assert(this.can_time_foul());
+    this.set_striker(this.opponent);
+    this.add(TIME_FOUL_POINTS);
+  }
+
+  can_end_frame(): boolean {
+    return this.phase === 'play';
+  }
+
+  // Level scores go to a blue ball shoot-out, played and refereed by the
+  // marker, who then enters the winner.
+  end_frame(): void {
+    console.assert(this.can_end_frame());
+    this.ball_in_hand = false;
+    if (this.level) {
+      this.phase = 'tie';
+    } else {
+      this.winner = this.leader;
+      this.phase = 'over';
+    }
+  }
+
+  can_set_winner(): boolean {
+    return this.phase === 'tie';
+  }
+
+  set_winner(pid: number): void {
+    console.assert(this.can_set_winner());
+    this.winner = pid;
+    this.phase = 'over';
+  }
+}

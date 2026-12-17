@@ -1,0 +1,246 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Full-screen scoreboard, built to be read from several meters away. -->
+<script lang='ts'>
+  import type { View } from '../shootout/Controller.ts';
+
+  interface Props {
+    view: View;
+    ontapplayer: (pid: number) => void;
+    onshotdown: () => void;
+    onshotup: () => void;
+  }
+
+  let { view, ontapplayer, onshotdown, onshotup }: Props = $props();
+
+  function player_class(pid: number): string {
+    const c: string[] = ['player', pid === 0 ? 'left' : 'right'];
+
+    if (view.phase === 'over')
+      c.push(view.winner === pid ? 'winner' : 'dim');
+    else if (view.phase === 'tie')
+      c.push(view.selected === pid ? 'selected' : 'tie');
+    else if (view.striker === pid)
+      c.push('striker');
+    else
+      c.push('dim');
+
+    return c.join(' ');
+  }
+
+  let held: boolean = false;
+
+  function shot_down(e: PointerEvent): void {
+    e.preventDefault();
+    held = true;
+    onshotdown();
+  }
+
+  function shot_up(): void {
+    if (!held)
+      return;
+    held = false;
+    onshotup();
+  }
+</script>
+
+<div class='board' class:paused={view.paused}>
+  {#each [0, 1] as pid}
+    <div class={player_class(pid)} onclick={() => ontapplayer(pid)}>
+      <div class='name'>{view.names[pid]}</div>
+      <div class='score'>{view.scores[pid]}</div>
+    </div>
+  {/each}
+
+  <div class='center' onpointerdown={shot_down} onpointerup={shot_up} onpointercancel={shot_up} onpointerleave={shot_up}>
+    <div class='frame-clock level-{view.frame_level}'>{view.frame_text}</div>
+    <div class='shot shot-{view.shot_level}'>
+      <div class='shot-clock'>{view.shot_level === 'held' ? '•' : view.shot_text}</div>
+      <div class='shot-bar'><div style='width: {view.shot_fraction * 100}%'></div></div>
+    </div>
+  </div>
+
+  <div class='banner level-{view.banner_level}'>{view.banner}</div>
+  <div class='hint'>{view.hint}</div>
+</div>
+
+<style>
+  .board {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    grid-template-columns: 1fr 0.9fr 1fr;
+    grid-template-rows: 1fr auto auto;
+    background: #000;
+    color: #fff;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-transform: uppercase;
+    text-align: center;
+    user-select: none;
+    -webkit-user-select: none;
+    overflow: hidden;
+  }
+
+  /* Players */
+
+  .player {
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    border-top: 2.5vh solid transparent;
+  }
+
+  .left {
+    grid-column: 1;
+  }
+
+  .right {
+    grid-column: 3;
+  }
+
+  .striker {
+    background: #0c4a2c;
+    border-top-color: #2fe07a;
+  }
+
+  .dim {
+    color: #4a4a4a;
+  }
+
+  .winner {
+    background: #5c4700;
+    border-top-color: #ffc400;
+  }
+
+  .tie {
+    border-top-color: #2f6bff;
+  }
+
+  .selected {
+    background: #10306e;
+    border-top-color: #5a8cff;
+  }
+
+  .name {
+    font-size: min(5vw, 9vh);
+    max-width: 95%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .score {
+    font-size: min(17vw, 44vh);
+    line-height: 1;
+  }
+
+  /* Clocks */
+
+  .center {
+    grid-row: 1;
+    grid-column: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-around;
+    min-width: 0;
+    touch-action: none;
+  }
+
+  .frame-clock {
+    font-size: min(9vw, 18vh);
+    line-height: 1;
+  }
+
+  .shot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
+
+  .shot-clock {
+    font-size: min(19vw, 42vh);
+    line-height: 1;
+    min-height: 1em;
+  }
+
+  .shot-bar {
+    width: 80%;
+    height: 2vh;
+    background: #222;
+    border-radius: 1vh;
+    overflow: hidden;
+  }
+
+  .shot-bar > div {
+    height: 100%;
+    background: currentColor;
+  }
+
+  .shot-hidden .shot-clock,
+  .shot-hidden .shot-bar {
+    visibility: hidden;
+  }
+
+  .shot-held {
+    color: #4a4a4a;
+  }
+
+  .shot-held .shot-bar {
+    visibility: hidden;
+  }
+
+  .shot-warn {
+    color: #ffb000;
+  }
+
+  .shot-expired {
+    color: #ff2a2a;
+    animation: blink 0.6s steps(1) infinite;
+  }
+
+  /* Banner and hint for the marker */
+
+  .banner {
+    grid-column: 1 / 4;
+    font-size: min(6vw, 10vh);
+    min-height: 1.3em;
+    line-height: 1.3;
+  }
+
+  .hint {
+    grid-column: 1 / 4;
+    font-size: min(1.8vw, 3.2vh);
+    min-height: 1.6em;
+    line-height: 1.6;
+    color: #777;
+    text-transform: none;
+    font-weight: 400;
+  }
+
+  .level-warn {
+    color: #ffb000;
+  }
+
+  .level-alert {
+    color: #ff2a2a;
+  }
+
+  .banner.level-ok {
+    color: #2fe07a;
+  }
+
+  .paused .center {
+    opacity: 0.35;
+  }
+
+  @keyframes blink {
+    50% {
+      opacity: 0.15;
+    }
+  }
+</style>
