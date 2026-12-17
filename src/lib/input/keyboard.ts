@@ -35,7 +35,7 @@ export const KEY_HELP: { label: string, short: string, help: string }[] = [
   { label: 'Space', short: 'hold: shot, release: next player if no points', help: 'Hold while the shot is played; release to reset the shot clock and switch player, unless points were added (taps under 0.5 s are ignored)' },
   { label: '← / →', short: 'player', help: 'Left / right player to the table — before the break-off: who breaks — tie: select winner' },
   { label: '↑ / ↓', short: '±1', help: 'Striker +1 / −1' },
-  { label: `1 – ${MAX_ADD_POINTS}`, short: 'add points', help: 'Striker + that many points; while Space is held, a second number replaces the first' },
+  { label: `1 – ${MAX_ADD_POINTS}`, short: 'add points', help: 'Striker + that many points; a second number before the shot clock resets replaces the first (one shot, one ball)' },
   { label: 'F', short: 'foul', help: 'Foul on the last shot: clocks stop, ↑ / ↓ adjust the penalty, any other key confirms, Esc cancels' },
   { label: 'T', short: 'time foul', help: 'Time foul (starts by itself when the shot clock runs out): ↑ / ↓ adjust the penalty, any other key confirms, Esc cancels' },
   { label: 'Enter', short: 'end frame / confirm', help: 'After time up: end frame — tie: confirm winner' },

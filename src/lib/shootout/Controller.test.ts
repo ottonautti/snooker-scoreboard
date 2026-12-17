@@ -428,11 +428,10 @@ describe('Controller', () => {
 
   it('number keys add that many points to the striker in one step', () => {
     const c = started();
-    c.dispatch(Action.ADD_1, 3 * S);
     c.dispatch(Action.ADD_7, 3 * S);
-    expect(c.view(3 * S).scores).toEqual([8, 0]);
+    expect(c.view(3 * S).scores).toEqual([7, 0]);
     c.dispatch(Action.UNDO, 3 * S);
-    expect(c.view(3 * S).scores).toEqual([1, 0]);
+    expect(c.view(3 * S).scores).toEqual([0, 0]);
   });
 
   it('points for a player selected by hand are theirs and never a foul', () => {
@@ -658,7 +657,7 @@ describe('Controller', () => {
     expect(c.view(15 * S).history[1]).toEqual([]);
   });
 
-  it('while the shot button is held, a number replaces the previous one', () => {
+  it('one shot clock, one ball: a number replaces the previous one', () => {
     const c = started();
     c.dispatch(Action.SHOT_DOWN, 3 * S);
     c.dispatch(Action.ADD_1, 4 * S);
@@ -674,15 +673,24 @@ describe('Controller', () => {
     c.dispatch(Action.ADD_1, 4 * S);
     expect(c.view(4 * S).scores).toEqual([3, 0]);
     c.dispatch(Action.SHOT_UP, 5 * S);
-    // Next hold: adds to the previous pot
-    c.dispatch(Action.SHOT_DOWN, 6 * S);
-    c.dispatch(Action.ADD_7, 7 * S);
-    expect(c.view(7 * S).scores).toEqual([10, 0]);
-    c.dispatch(Action.SHOT_UP, 8 * S);
-    // Not held: adds
-    c.dispatch(Action.ADD_1, 9 * S);
-    c.dispatch(Action.ADD_1, 9 * S);
-    expect(c.view(9 * S).scores).toEqual([12, 0]);
+    // Next shot clock: adds to the previous pot
+    c.dispatch(Action.ADD_7, 6 * S);
+    expect(c.view(6 * S).scores).toEqual([10, 0]);
+    // Space not held: still the same shot clock, replaces
+    c.dispatch(Action.ADD_5, 6 * S);
+    expect(c.view(6 * S).scores).toEqual([8, 0]);
+    // ...also across the hold that follows
+    c.dispatch(Action.SHOT_DOWN, 7 * S);
+    c.dispatch(Action.ADD_4, 8 * S);
+    expect(c.view(8 * S).scores).toEqual([7, 0]);
+    expect(c.view(8 * S).shot_balls.balls).toEqual([4]);
+    // An accidental tap does not reset the shot clock
+    c.dispatch(Action.SHOT_UP, 9 * S);
+    c.dispatch(Action.ADD_1, 10 * S);
+    c.dispatch(Action.SHOT_DOWN, 11 * S);
+    c.dispatch(Action.SHOT_UP, 11 * S + 100);
+    c.dispatch(Action.ADD_2, 12 * S);
+    expect(c.view(12 * S).scores).toEqual([9, 0]);
   });
 
   it('a click never touches the clocks', () => {
