@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang='ts'>
-  import { KEY_BINDINGS } from '../input/keyboard.ts';
+  import { KEY_HELP } from '../input/keyboard.ts';
 </script>
 
 <div class='help'>
   <table>
     <tbody>
-      {#each KEY_BINDINGS as b}
+      {#each KEY_HELP as b}
         <tr><th>{b.label}</th><td>{b.help}</td></tr>
       {/each}
     </tbody>

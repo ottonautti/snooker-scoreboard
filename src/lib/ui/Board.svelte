@@ -47,7 +47,7 @@
   {#each [0, 1] as pid}
     <div class={player_class(pid)} onclick={() => ontapplayer(pid)}>
       <div class='name'>{view.names[pid]}</div>
-      <div class='score'>{view.scores[pid]}</div>
+      <div class='score' class:preview={view.preview === pid}>{view.scores[pid]}</div>
     </div>
   {/each}
 
@@ -135,6 +135,10 @@
   .score {
     font-size: min(17vw, 44vh);
     line-height: 1;
+  }
+
+  .score.preview {
+    color: #ff2a2a;
   }
 
   /* Clocks */

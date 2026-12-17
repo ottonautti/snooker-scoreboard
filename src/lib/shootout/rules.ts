@@ -10,9 +10,13 @@ export const HALF_MS: number = 5 * 60 * 1000;
 export const SHOT_MS_FIRST: number = 15 * 1000;
 export const SHOT_MS_SECOND: number = 10 * 1000;
 
-// Minimum penalty for running out the shot clock. If the ball on is worth more,
-// the marker adds the difference by hand.
+// Penalty for running out the shot clock: 5, or the value of the ball on if
+// higher. The marker adjusts it before confirming.
 export const TIME_FOUL_POINTS: number = 5;
+export const MAX_FOUL_POINTS: number = 7;
+
+// Number keys add up to this many points at once (the value of a ball).
+export const MAX_ADD_POINTS: number = 7;
 
 // A shot button hold shorter than this is an accidental tap and is ignored.
 export const TAP_GUARD_MS: number = 500;

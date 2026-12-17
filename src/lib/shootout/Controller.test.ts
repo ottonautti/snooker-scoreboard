@@ -109,11 +109,65 @@ describe('Controller', () => {
     expect(v.shot_level).toBe('expired');
     expect(v.banner).toBe('Time foul');
     c.dispatch(Action.TIME_FOUL, 18 * S);
+    c.dispatch(Action.OTHER, 18 * S);
     const w = c.view(18 * S);
     expect(w.scores).toEqual([0, 5]);
     expect(w.striker).toBe(1);
     expect(w.banner).toBe('Ball in hand');
     expect(w.shot_text).toBe('15');
+  });
+
+  it('time foul: adjust the penalty, any key confirms, Esc cancels', () => {
+    const c = started();
+    c.dispatch(Action.UP, 3 * S);
+    c.dispatch(Action.TIME_FOUL, 20 * S);
+    let v = c.view(20 * S);
+    expect(v.banner).toBe('Time foul +5');
+    expect(v.scores).toEqual([1, 5]);
+    expect(v.preview).toBe(1);
+    expect(v.striker).toBe(0);
+    c.dispatch(Action.DOWN, 20 * S);
+    expect(c.view(20 * S).scores).toEqual([1, 5]);
+    c.dispatch(Action.UP, 20 * S);
+    c.dispatch(Action.UP, 20 * S);
+    c.dispatch(Action.UP, 20 * S);
+    expect(c.view(20 * S).banner).toBe('Time foul +7');
+    // Esc cancels
+    c.dispatch(Action.MENU, 21 * S);
+    v = c.view(21 * S);
+    expect(v.scores).toEqual([1, 0]);
+    expect(v.preview).toBe(-1);
+    expect(v.banner).toBe('Time foul');
+    // Any key, even one with a meaning of its own, only confirms
+    c.dispatch(Action.TIME_FOUL, 22 * S);
+    c.dispatch(Action.UP, 22 * S);
+    expect(c.dispatch(Action.ENTER, 22 * S)).toBe(true);
+    v = c.view(22 * S);
+    expect(v.scores).toEqual([1, 6]);
+    expect(v.striker).toBe(1);
+    expect(v.banner).toBe('Ball in hand');
+    expect(v.shot_text).toBe('15');
+    c.dispatch(Action.UNDO, 23 * S);
+    expect(c.view(23 * S).scores).toEqual([1, 0]);
+  });
+
+  it('number keys add that many points to the striker in one step', () => {
+    const c = started();
+    c.dispatch(Action.ADD_1, 3 * S);
+    c.dispatch(Action.ADD_7, 3 * S);
+    expect(c.view(3 * S).scores).toEqual([8, 0]);
+    c.dispatch(Action.UNDO, 3 * S);
+    expect(c.view(3 * S).scores).toEqual([1, 0]);
+    // After a foul: select the opponent and give the penalty
+    c.dispatch(Action.RIGHT, 4 * S);
+    c.dispatch(Action.ADD_4, 4 * S);
+    expect(c.view(4 * S).banner).toBe('Ball in hand');
+    expect(c.view(4 * S).scores).toEqual([1, 4]);
+  });
+
+  it('other keys do nothing outside a time foul', () => {
+    const c = started();
+    expect(c.dispatch(Action.OTHER, 3 * S)).toBe(false);
   });
 
   it('shot clock is 10 s after 5 minutes', () => {
@@ -146,6 +200,7 @@ describe('Controller', () => {
     c.dispatch(Action.SHOT_UP, 10 * MIN + S);
     expect(c.dispatch(Action.SHOT_DOWN, 10 * MIN + 2 * S)).toBe(false);
     expect(c.dispatch(Action.TIME_FOUL, 10 * MIN + 2 * S)).toBe(false);
+    expect(c.view(10 * MIN + 2 * S).banner).toBe('Time up');
     c.dispatch(Action.UP, 10 * MIN + 3 * S);
     c.dispatch(Action.ENTER, 10 * MIN + 4 * S);
     v = c.view(10 * MIN + 4 * S);

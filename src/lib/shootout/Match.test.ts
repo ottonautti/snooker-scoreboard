@@ -70,6 +70,12 @@ describe('Match', () => {
     expect(m.ball_in_hand).toBe(true);
   });
 
+  it('time foul with a higher ball on', () => {
+    const m = playing();
+    m.time_foul(7);
+    expect(m.scores).toEqual([0, 7]);
+  });
+
   it('end of frame awards the leader', () => {
     const m = playing();
     m.set_striker(1);

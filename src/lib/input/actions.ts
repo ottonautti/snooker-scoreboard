@@ -8,13 +8,34 @@ export enum Action {
   SHOT_UP = 'shot-up',         // release: table ready, reset shot clock
   LEFT = 'left',               // left player (1) to the table; tie: select left
   RIGHT = 'right',             // right player (2) to the table; tie: select right
-  UP = 'up',                   // striker +1
-  DOWN = 'down',               // striker -1
+  UP = 'up',                   // striker +1; time foul: penalty +1
+  DOWN = 'down',               // striker -1; time foul: penalty -1
+  ADD_1 = 'add-1',             // striker +N, one action per ball value
+  ADD_2 = 'add-2',
+  ADD_3 = 'add-3',
+  ADD_4 = 'add-4',
+  ADD_5 = 'add-5',
+  ADD_6 = 'add-6',
+  ADD_7 = 'add-7',
   ENTER = 'enter',             // OK: after time up end frame; tie: confirm winner
-  TIME_FOUL = 'time-foul',     // opponent to the table with +5 and ball in hand
+  TIME_FOUL = 'time-foul',     // start a time foul, confirmed by any other action
   UNDO = 'undo',
   REDO = 'redo',
   PAUSE = 'pause',
-  MENU = 'menu',
+  MENU = 'menu',               // time foul: cancel
   HELP = 'help',
+  OTHER = 'other',             // any other key; time foul: confirm
+}
+
+const ADD_ACTIONS: Action[] = [
+  Action.ADD_1, Action.ADD_2, Action.ADD_3, Action.ADD_4, Action.ADD_5, Action.ADD_6, Action.ADD_7,
+];
+
+export function add_action(points: number): Action {
+  return ADD_ACTIONS[points - 1];
+}
+
+// Points of an ADD_N action, or 0 for any other action.
+export function add_points(action: Action): number {
+  return ADD_ACTIONS.indexOf(action) + 1;
 }

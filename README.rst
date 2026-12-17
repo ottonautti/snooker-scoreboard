@@ -37,11 +37,14 @@ Space (hold)       Hold when the cue ball is struck, release when the table is
                    ready: the shot clock resets. Holds under 0.5 s are ignored
                    as accidental taps. The first hold is the break-off and
                    starts the frame clock.
-← / 1, → / 2       Bring the left or right player to the table. Before the
+← / →              Bring the left or right player to the table. Before the
                    break-off this picks who breaks. Blue ball: select winner.
 ↑ / ↓              Add or remove a point for the player at the table.
-T                  Time foul: opponent to the table with 5 points and ball in
-                   hand. Add any extra with ↑ if the ball on is worth more.
+1 – 7              Add that many points for the player at the table.
+T                  Time foul: the board previews the opponent's score with a
+                   5 point penalty. ↑ / ↓ adjust it (5 to 7, for the value of
+                   the ball on), any other key confirms, Esc cancels. The
+                   opponent then comes to the table with ball in hand.
 Enter              After time up: end the frame. Blue ball: confirm winner.
 Z / Y              Undo / redo scores and turns. The clocks are never rewound.
 P                  Pause / resume both clocks.
@@ -50,7 +53,7 @@ Esc                Menu: pause, end frame now, new match, full screen.
 =================  ===========================================================
 
 Fouls are not entered as such: after a foul, select the other player and give
-them the penalty points with ↑ before they play. Points given before a
+them the penalty points (e.g. ``4``) before they play. Points given before a
 player's first shot of the turn are foul points, and the board shows *ball in
 hand* until the next shot.
 

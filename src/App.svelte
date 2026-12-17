@@ -51,6 +51,14 @@
     if (page !== 'board')
       return false;
 
+    // A pending time foul takes every key: up/down adjust, Esc cancels,
+    // anything else confirms.
+    if (controller.time_foul_pending && !show_menu) {
+      if (action !== null)
+        update(controller.dispatch(action, Date.now()));
+      return true;
+    }
+
     if (show_help) {
       if (action !== null && action !== Action.SHOT_UP)
         show_help = false;
@@ -126,7 +134,7 @@
     <Setup bind:settings onstart={start_match} oncancel={can_go_back ? () => page = 'board' : null} />
   {:else}
     <Board {view}
-           ontapplayer={(pid) => update(controller.tap_player(pid))}
+           ontapplayer={(pid) => update(controller.tap_player(pid, Date.now()))}
            onshotdown={() => on_action(Action.SHOT_DOWN)}
            onshotup={() => on_action(Action.SHOT_UP)} />
 

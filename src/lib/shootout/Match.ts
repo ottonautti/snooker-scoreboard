@@ -119,10 +119,10 @@ export class Match {
 
   // Shot clock ran out: the opponent comes to the table with the penalty and
   // ball in hand.
-  time_foul(): void {
+  time_foul(points: number = TIME_FOUL_POINTS): void {
     console.assert(this.can_time_foul());
     this.set_striker(this.opponent);
-    this.add(TIME_FOUL_POINTS);
+    this.add(points);
   }
 
   can_end_frame(): boolean {
