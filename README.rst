@@ -41,7 +41,9 @@ Space (hold)       Hold when the cue ball is struck, release when the table is
 ← / →              Bring the left or right player to the table. Before the
                    break-off this picks who breaks. Blue ball: select winner.
 ↑ / ↓              Add or remove a point for the player at the table.
-1 – 7              Add that many points for the player at the table.
+1 – 7              Add that many points for the player at the table. While
+                   Space is held, a number replaces one pressed just before
+                   it in the same hold (a fat finger).
 F                  Foul on the last shot: both clocks stop, 4 points for the
                    other player. Adjust and confirm as for a time foul.
 T                  Time foul. Starts by itself when the shot clock runs out:

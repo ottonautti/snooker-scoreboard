@@ -658,6 +658,33 @@ describe('Controller', () => {
     expect(c.view(15 * S).history[1]).toEqual([]);
   });
 
+  it('while the shot button is held, a number replaces the previous one', () => {
+    const c = started();
+    c.dispatch(Action.SHOT_DOWN, 3 * S);
+    c.dispatch(Action.ADD_1, 4 * S);
+    c.dispatch(Action.ADD_7, 4 * S);      // fat finger: meant black
+    expect(c.view(4 * S).scores).toEqual([7, 0]);
+    expect(c.view(4 * S).shot_balls.balls).toEqual([7]);
+    c.dispatch(Action.ADD_6, 4 * S);
+    expect(c.view(4 * S).scores).toEqual([6, 0]);
+    c.dispatch(Action.UNDO, 4 * S);       // back to before the pot
+    expect(c.view(4 * S).scores).toEqual([0, 0]);
+    c.dispatch(Action.ADD_1, 4 * S);
+    c.dispatch(Action.UP, 4 * S);         // anything in between: adds
+    c.dispatch(Action.ADD_1, 4 * S);
+    expect(c.view(4 * S).scores).toEqual([3, 0]);
+    c.dispatch(Action.SHOT_UP, 5 * S);
+    // Next hold: adds to the previous pot
+    c.dispatch(Action.SHOT_DOWN, 6 * S);
+    c.dispatch(Action.ADD_7, 7 * S);
+    expect(c.view(7 * S).scores).toEqual([10, 0]);
+    c.dispatch(Action.SHOT_UP, 8 * S);
+    // Not held: adds
+    c.dispatch(Action.ADD_1, 9 * S);
+    c.dispatch(Action.ADD_1, 9 * S);
+    expect(c.view(9 * S).scores).toEqual([12, 0]);
+  });
+
   it('a click never touches the clocks', () => {
     const c = started();
     c.dispatch(Action.FOUL, 3 * S);

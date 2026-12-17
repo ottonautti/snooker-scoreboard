@@ -90,6 +90,9 @@ export class Controller {
   private foul_guard_until: number = 0;
   // Frame clock override being edited: new remaining time, null if none.
   private clock_edit: number = null;
+  // Undo index right after a number key during the current hold, -1 if none.
+  // Not saved.
+  private hold_pot: number = -1;
   // Asking whether to reset the shot clock when resuming. Not saved.
   private resume_prompt: boolean = false;
   // Clocks stopped by us, to be resumed after the foul or the override.
@@ -338,6 +341,23 @@ export class Controller {
     return true;
   }
 
+  // A number key while the shot button is held replaces one pressed right
+  // before it in the same hold: a fat finger.
+  private hold_number(points: number): boolean {
+    const held: boolean = this.clocks.shot_state === 'in_play';
+    const replace: boolean = held && this.hold_pot === this.index;
+
+    if (replace)
+      this.index--;
+    if (!this.pot(points)) {
+      if (replace)
+        this.index++;
+      return false;
+    }
+    this.hold_pot = held ? this.index : -1;
+    return true;
+  }
+
   // Shot button pressed: cue ball struck.
   shot_down(now: number): boolean {
     const m: Match = this.match;
@@ -352,6 +372,7 @@ export class Controller {
       m.start();
     m.shot_played();
     this.clocks.shot_press(now);
+    this.hold_pot = -1;
     return true;
   }
 
@@ -539,7 +560,7 @@ export class Controller {
 
     const points: number = add_points(action);
     if (points) {
-      changed = this.pot(points);
+      changed = this.hold_number(points);
       if (changed)
         this.save();
       return changed;
