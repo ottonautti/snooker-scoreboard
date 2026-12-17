@@ -684,6 +684,26 @@ describe('Controller', () => {
     c.dispatch(Action.ADD_4, 8 * S);
     expect(c.view(8 * S).scores).toEqual([7, 0]);
     expect(c.view(8 * S).shot_balls.balls).toEqual([4]);
+    // Reds: 1 again cycles 1, 2, 3 reds
+    c.dispatch(Action.ADD_1, 8 * S);
+    expect(c.view(8 * S).scores).toEqual([4, 0]);
+    c.dispatch(Action.ADD_1, 8 * S);
+    expect(c.view(8 * S).scores).toEqual([5, 0]);
+    expect(c.view(8 * S).shot_balls.balls).toEqual([1, 1]);
+    c.dispatch(Action.ADD_1, 8 * S);
+    expect(c.view(8 * S).shot_balls.balls).toEqual([1, 1, 1]);
+    c.dispatch(Action.ADD_1, 8 * S);
+    expect(c.view(8 * S).shot_balls.balls).toEqual([1]);
+    c.dispatch(Action.ADD_1, 8 * S);
+    c.dispatch(Action.ADD_4, 8 * S);      // a color replaces the reds
+    expect(c.view(8 * S).scores).toEqual([7, 0]);
+    c.dispatch(Action.ADD_1, 8 * S);      // and back to one red
+    expect(c.view(8 * S).scores).toEqual([4, 0]);
+    c.dispatch(Action.ADD_1, 8 * S);
+    c.dispatch(Action.UNDO, 8 * S);       // the whole entry
+    expect(c.view(8 * S).scores).toEqual([3, 0]);
+    c.dispatch(Action.REDO, 8 * S);
+    c.dispatch(Action.ADD_4, 8 * S);
     // An accidental tap does not reset the shot clock
     c.dispatch(Action.SHOT_UP, 9 * S);
     c.dispatch(Action.ADD_1, 10 * S);

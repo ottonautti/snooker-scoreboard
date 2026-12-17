@@ -7,7 +7,7 @@ import { Action, add_points } from '../input/actions.ts';
 import { Clocks } from './Clocks.ts';
 import { Match } from './Match.ts';
 import type { Phase } from './Match.ts';
-import { FRAME_MS, FRAME_WARN_MS, MAX_FOUL_POINTS, MIN_FOUL_POINTS, SHOW_VISITS, SHOT_WARN_MS, TAP_GUARD_MS, TIME_FOUL_GUARD_MS, TIME_FOUL_POINTS } from './rules.ts';
+import { FRAME_MS, FRAME_WARN_MS, MAX_FOUL_POINTS, MIN_FOUL_POINTS, SHOW_VISITS, SHOT_WARN_MS, TAP_GUARD_MS, TIME_FOUL_GUARD_MS, TIME_FOUL_POINTS, MAX_REDS_IN_SHOT } from './rules.ts';
 
 export interface Store {
   getItem(key: string): string | null;
@@ -94,6 +94,8 @@ export class Controller {
   // -1 if none.
   // Not saved.
   private shot_pot: number = -1;
+  // Reds in that entry, 0 for a color.
+  private shot_reds: number = 0;
   // Asking whether to reset the shot clock when resuming. Not saved.
   private resume_prompt: boolean = false;
   // Clocks stopped by us, to be resumed after the foul or the override.
@@ -202,11 +204,13 @@ export class Controller {
     return true;
   }
 
-  pot(value: number): boolean {
-    if (!this.match.can_add(value))
+  // Balls of the same value, one undo step.
+  pot(value: number, count: number = 1): boolean {
+    if (!this.match.can_add(value * count))
       return false;
     this.push();
-    this.match.pot(value);
+    for (let i = 0; i < count; i++)
+      this.match.pot(value);
     return true;
   }
 
@@ -342,20 +346,23 @@ export class Controller {
     return true;
   }
 
-  // One shot clock is one strike, at most one ball potted: a number key
+  // One shot clock is one strike, one ball potted, or up to three reds: a number key
   // replaces one pressed right before it since the last reset of the shot
   // clock. A fat finger.
   private shot_number(points: number): boolean {
     const replace: boolean = this.shot_pot === this.index;
+    // Except reds: up to three can go in together, 1 again cycles 1, 2, 3.
+    const reds: number = points !== 1 ? 0 : replace ? this.shot_reds % MAX_REDS_IN_SHOT + 1 : 1;
 
     if (replace)
       this.index--;
-    if (!this.pot(points)) {
+    if (!this.pot(points, Math.max(reds, 1))) {
       if (replace)
         this.index++;
       return false;
     }
     this.shot_pot = this.index;
+    this.shot_reds = reds;
     return true;
   }
 

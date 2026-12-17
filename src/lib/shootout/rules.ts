@@ -27,6 +27,9 @@ export const TAP_GUARD_MS: number = 500;
 // meant for the shot does not confirm the time foul.
 export const TIME_FOUL_GUARD_MS: number = 500;
 
+// Reds that can be entered for one shot, by pressing 1 repeatedly.
+export const MAX_REDS_IN_SHOT: number = 3;
+
 // Visits shown in the ball history of a player; the last one only partly.
 export const SHOW_VISITS: number = 4;
 
