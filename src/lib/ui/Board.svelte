@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Full-screen scoreboard, built to be read from several meters away. -->
 <script lang='ts'>
+  import { cubicOut } from 'svelte/easing';
   import Ball from './Ball.svelte';
   import { KEY_HELP } from '../input/keyboard.ts';
   import type { View } from '../shootout/Controller.ts';
@@ -29,6 +30,31 @@
     return c.join(' ');
   }
 
+  // Where the balls of the current shot were before the latest update.
+  let origins: Map<string, DOMRect> = new Map();
+
+  $effect.pre(() => {
+    void view;
+    origins = new Map([...document.querySelectorAll<HTMLElement>('.now .slot')].map(
+      (e) => [e.dataset.key, e.getBoundingClientRect()]));
+  });
+
+  // Moves a ball from below the score to its place in the history.
+  function from_shot(node: HTMLElement, key: string) {
+    const from: DOMRect = origins.get(key);
+    const to: DOMRect = node.getBoundingClientRect();
+
+    if (!from || !to.width)
+      return { duration: 0 };
+    return {
+      duration: 450,
+      easing: cubicOut,
+      css: (_t: number, u: number) => `transform-origin: 0 0; transform: `
+        + `translate(${u * (from.x - to.x)}px, ${u * (from.y - to.y)}px) `
+        + `scale(${1 + u * (from.width / to.width - 1)})`,
+    };
+  }
+
   let held: boolean = false;
 
   function shot_down(e: PointerEvent): void {
@@ -49,13 +75,26 @@
   {#each [0, 1] as pid}
     <div class={player_class(pid)} onclick={() => ontapplayer(pid)}>
       <div class='name'>{view.names[pid]}</div>
-      <div class='score'>
-        {view.scores[pid]}
+      <div class='score'>{view.scores[pid]}</div>
+      <div class='now'>
         {#if view.preview === pid}
           <div class='penalty'>+{view.foul_penalty}</div>
-        {:else if view.striker === pid && view.balls.length}
-          <div class='balls'>{#each view.balls.slice(-4) as value}<Ball {value} />{/each}</div>
+        {:else if view.striker === pid}
+          {#each view.shot_balls.balls as value, i (view.shot_balls.first + i)}
+            {@const key = `${pid}-${view.shot_balls.first + i}`}
+            <span class='slot' data-key={key}><Ball {value} /></span>
+          {/each}
         {/if}
+      </div>
+      <div class='history'>
+        {#each view.history[pid] as row (row.first)}
+          <div class='visit' style='--shrink: {Math.min(1, 12 / row.balls.length)}'>
+            {#each row.balls as value, i (row.first + i)}
+              {@const key = `${pid}-${row.first + i}`}
+              <span class='slot' in:from_shot|global={key}><Ball {value} /></span>
+            {/each}
+          </div>
+        {/each}
       </div>
     </div>
   {/each}
@@ -105,7 +144,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     min-width: 0;
     border-top: 2.5vh solid transparent;
   }
@@ -142,6 +181,8 @@
   }
 
   .name {
+    flex: none;
+    line-height: 1.1;
     font-size: min(5vw, 9vh);
     max-width: 95%;
     overflow: hidden;
@@ -150,34 +191,60 @@
   }
 
   .score {
-    position: relative;
-    width: 100%;
-    font-size: min(17vw, 44vh);
+    font-size: min(17vw, 30vh);
     line-height: 1;
   }
 
-  /* Awaiting confirmation: below the score, without moving it */
-  .penalty {
-    position: absolute;
-    top: 92%;
-    left: 0;
-    right: 0;
-    font-size: min(9.5vw, 16vh);
+  /* Balls of the current shot, or a penalty awaiting confirmation */
+  .now {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.12em;
+    flex: none;
+    height: 13vh;
+    font-size: min(7vw, 11.5vh);
     line-height: 1;
+  }
+
+  .slot {
+    display: inline-flex;
+    flex: none;
+  }
+
+  .penalty {
+    font-size: min(9.5vw, 14vh);
     color: #ffe100;
     animation: blink 1s steps(1) infinite;
   }
 
-  .balls {
-    position: absolute;
-    top: 96%;
-    left: 0;
-    right: 0;
+  /* Balls of the latest visits, newest on top: three rows and half of the
+     fourth, faded */
+  .history {
+    --row: 5vh;
+    flex: none;
+    width: 100%;
+    height: calc(3.5 * var(--row));
+    /* Cut the bottom only: balls come in from above */
+    clip-path: inset(-100vh -100vw 0 -100vw);
+  }
+
+  .visit {
     display: flex;
+    align-items: center;
     justify-content: center;
-    gap: 0.12em;
-    font-size: min(8vw, 14vh);
+    height: var(--row);
+    font-size: calc(0.86 * var(--row) * var(--shrink));
     line-height: 1;
+    gap: 0.12em;
+  }
+
+  .visit:nth-child(4) {
+    opacity: 0.4;
+  }
+
+  .dim .history {
+    opacity: 0.6;
   }
 
   @keyframes blink {

@@ -63,7 +63,9 @@ Esc                While *ball in hand* shows: undo the foul. Otherwise the
 =================  ===========================================================
 
 Points always go to the highlighted player, and the potted ball shows below the
-score: number keys add a ball of that value, ↑ / ↓ step the value of the last one. Releasing Space keeps that player at
+score: number keys add a ball of that value, ↑ / ↓ step the value of the last one.
+Resetting the shot clock moves the ball to the history below: one row per visit
+with pots, the latest three and part of the fourth. Releasing Space keeps that player at
 the table if they scored since the previous release. If the points of a pot were
 forgotten and the turn passed, select the player again with ← or → and enter
 them.

@@ -32,10 +32,13 @@ export class Match {
   last_shooter: number = -1;
   // Net points the striker scored since the shot clock was last reset.
   shot_points: number = 0;
-  // Balls potted with the last shot, by value, for display. Kept until the
-  // shot after the next reset of the shot clock.
+  // Balls potted with the current shot, by value. Resetting the shot clock
+  // moves them to the history.
   balls: number[] = [];
-  balls_done: boolean = false;
+  // Balls potted earlier, for each player one row per visit with pots.
+  visits: number[][][] = [[], []];
+  // Whose last visit is still going on, -1 if nobody's.
+  visit_pid: number = -1;
   // Striker has ball in hand after a foul, until they play.
   ball_in_hand: boolean = false;
   winner: number = -1;
@@ -86,8 +89,9 @@ export class Match {
   // The striker played a shot; ball in hand, if any, has been used.
   shot_played(): void {
     this.last_shooter = this.striker;
-    if (this.balls_done)
-      this.balls = [];
+    // The other player's shot ends a visit.
+    if (this.visit_pid !== this.striker)
+      this.visit_pid = -1;
     this.ball_in_hand = false;
   }
 
@@ -97,9 +101,8 @@ export class Match {
 
   set_striker(pid: number): void {
     console.assert(this.can_set_striker(pid));
+    this.commit_balls();
     this.striker = pid;
-    this.balls = [];
-    this.balls_done = false;
     this.shot_points = 0;
     // Before the break-off, this changes who breaks.
     if (this.phase === 'ready')
@@ -111,7 +114,7 @@ export class Match {
   // Returns true if the turn passes.
   shot_clock_reset(): boolean {
     const scored: boolean = this.shot_points > 0;
-    this.balls_done = true;
+    this.commit_balls();
     this.shot_points = 0;
     return this.phase === 'play' && !scored;
   }
@@ -125,27 +128,40 @@ export class Match {
   // Points one by one: counts up or down the value of the last ball.
   add(delta: number): void {
     console.assert(this.can_add(delta));
-    this.new_balls();
-    const value: number = (this.balls.pop() ?? 0) + delta;
+    // Counting down after the shot corrects the history.
+    const visits: number[][] = this.visits[this.striker];
+    const history: boolean = delta < 0 && !this.balls.length && visits.length > 0;
+    const row: number[] = history ? visits[visits.length - 1] : this.balls;
+    const value: number = (row.pop() ?? 0) + delta;
     if (value > MAX_ADD_POINTS)
-      this.balls.push(MAX_ADD_POINTS, value - MAX_ADD_POINTS);
+      row.push(MAX_ADD_POINTS, value - MAX_ADD_POINTS);
     else if (value > 0)
-      this.balls.push(value);
+      row.push(value);
+    if (history && !row.length) {
+      visits.pop();
+      this.visit_pid = -1;
+    }
     this.add_score(delta);
   }
 
   // The value of a ball at once.
   pot(value: number): void {
     console.assert(this.can_add(value));
-    this.new_balls();
     this.balls.push(value);
     this.add_score(value);
   }
 
-  private new_balls(): void {
-    if (this.balls_done)
-      this.balls = [];
-    this.balls_done = false;
+  // Move the balls of the shot to the history.
+  private commit_balls(): void {
+    if (!this.balls.length)
+      return;
+    const visits: number[][] = this.visits[this.striker];
+    if (this.visit_pid === this.striker)
+      visits[visits.length - 1].push(...this.balls);
+    else
+      visits.push([...this.balls]);
+    this.visit_pid = this.striker;
+    this.balls = [];
   }
 
   private add_score(delta: number): void {
@@ -163,7 +179,8 @@ export class Match {
     console.assert(this.can_foul());
     if (pid !== this.striker)
       this.set_striker(pid);
-    this.balls = [];
+    this.commit_balls();
+    this.visit_pid = -1;
     this.add_score(points);
     this.shot_points = 0;
     this.ball_in_hand = true;
@@ -177,6 +194,7 @@ export class Match {
   // marker, who then enters the winner.
   end_frame(): void {
     console.assert(this.can_end_frame());
+    this.commit_balls();
     this.ball_in_hand = false;
     if (this.level) {
       this.phase = 'tie';

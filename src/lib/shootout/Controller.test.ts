@@ -588,31 +588,74 @@ describe('Controller', () => {
     expect(c.dispatch(Action.MENU, 7 * S)).toBe(false);
   });
 
-  it('shows the potted balls until the next shot', () => {
+  it('potted balls move to the history when the shot clock is reset', () => {
     const c = started();
+    const rows = (pid: number) => c.view(MIN).history[pid].map((r) => r.balls);
     c.dispatch(Action.SHOT_DOWN, 3 * S);
     c.dispatch(Action.ADD_1, 4 * S);
-    expect(c.view(4 * S).balls).toEqual([1]);
+    expect(c.view(4 * S).shot_balls.balls).toEqual([1]);
+    expect(rows(0)).toEqual([]);
     c.dispatch(Action.SHOT_UP, 5 * S);
-    expect(c.view(5 * S).balls).toEqual([1]);
-    c.dispatch(Action.SHOT_DOWN, 6 * S);
-    expect(c.view(6 * S).balls).toEqual([]);
+    expect(c.view(5 * S).shot_balls).toEqual({ first: 1, balls: [] });
+    expect(rows(0)).toEqual([[1]]);
     // One by one: steps the value
     for (let i = 0; i < 5; i++)
-      c.dispatch(Action.UP, 7 * S);
-    expect(c.view(7 * S).balls).toEqual([5]);
-    c.dispatch(Action.DOWN, 7 * S);
-    expect(c.view(7 * S).balls).toEqual([4]);
-    c.dispatch(Action.SHOT_UP, 8 * S);
-    // Entered before the shot button is pressed: still there during the hold
-    c.dispatch(Action.ADD_7, 9 * S);
-    expect(c.view(9 * S).balls).toEqual([7]);
-    c.dispatch(Action.SHOT_DOWN, 10 * S);
-    expect(c.view(10 * S).balls).toEqual([7]);
-    c.dispatch(Action.SHOT_UP, 11 * S);
-    shot(c, 12 * S);                      // miss
-    expect(c.view(14 * S).balls).toEqual([]);
-    expect(c.view(14 * S).scores).toEqual([12, 0]);
+      c.dispatch(Action.UP, 6 * S);
+    c.dispatch(Action.DOWN, 6 * S);
+    expect(c.view(6 * S).shot_balls.balls).toEqual([4]);
+    shot(c, 7 * S);
+    expect(rows(0)).toEqual([[1, 4]]);
+    // Counting down afterwards corrects the history
+    c.dispatch(Action.DOWN, 9 * S);
+    expect(rows(0)).toEqual([[1, 3]]);
+    expect(c.view(9 * S).scores).toEqual([4, 0]);
+    c.dispatch(Action.UNDO, 9 * S);
+    expect(rows(0)).toEqual([[1, 4]]);
+  });
+
+  it('ball history: one row per visit with pots, latest four, newest first', () => {
+    const c = started();
+    let t = 3 * S;
+    const visit = (...balls: Action[]) => {
+      for (const b of balls) {
+        c.dispatch(Action.SHOT_DOWN, t);
+        c.dispatch(b, t + S);
+        c.dispatch(Action.SHOT_UP, t + 2 * S);
+        t += 3 * S;
+      }
+      shot(c, t);                         // miss
+      t += 3 * S;
+    };
+    visit(Action.ADD_1, Action.ADD_7);
+    visit(Action.ADD_1);
+    visit(Action.ADD_2);
+    visit();                              // no row
+    visit(Action.ADD_3);
+    visit();
+    visit(Action.ADD_4);
+    visit();
+    visit(Action.ADD_5);
+    const v = c.view(t);
+    expect(v.history[0].map((r) => r.balls)).toEqual([[5], [4], [3], [2]]);
+    expect(v.history[0].map((r) => r.first)).toEqual([5, 4, 3, 2]);
+    expect(v.history[1].map((r) => r.balls)).toEqual([[1]]);
+  });
+
+  it('ball history: going back for forgotten points continues the visit', () => {
+    const c = started();
+    c.dispatch(Action.ADD_1, 3 * S);
+    shot(c, 4 * S);
+    shot(c, 7 * S);                       // points forgotten, turn passed
+    c.dispatch(Action.LEFT, 10 * S);
+    c.dispatch(Action.ADD_7, 10 * S);
+    shot(c, 11 * S);
+    expect(c.view(13 * S).history[0].map((r) => r.balls)).toEqual([[1, 7]]);
+    // A foul ends the visit and keeps the balls
+    c.dispatch(Action.ADD_1, 14 * S);
+    c.dispatch(Action.FOUL, 14 * S);
+    c.dispatch(Action.OTHER, 15 * S);
+    expect(c.view(15 * S).history[0].map((r) => r.balls)).toEqual([[1, 7, 1]]);
+    expect(c.view(15 * S).history[1]).toEqual([]);
   });
 
   it('no question when no shot clock is running', () => {

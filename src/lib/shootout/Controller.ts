@@ -7,7 +7,7 @@ import { Action, add_points } from '../input/actions.ts';
 import { Clocks } from './Clocks.ts';
 import { Match } from './Match.ts';
 import type { Phase } from './Match.ts';
-import { FRAME_MS, FRAME_WARN_MS, MAX_FOUL_POINTS, MIN_FOUL_POINTS, SHOT_WARN_MS, TAP_GUARD_MS, TIME_FOUL_GUARD_MS, TIME_FOUL_POINTS } from './rules.ts';
+import { FRAME_MS, FRAME_WARN_MS, MAX_FOUL_POINTS, MIN_FOUL_POINTS, SHOW_VISITS, SHOT_WARN_MS, TAP_GUARD_MS, TIME_FOUL_GUARD_MS, TIME_FOUL_POINTS } from './rules.ts';
 
 export interface Store {
   getItem(key: string): string | null;
@@ -17,13 +17,20 @@ export interface Store {
 export type Level = 'none' | 'ok' | 'warn' | 'alert' | 'edit';
 export type ShotLevel = 'hidden' | 'held' | 'ok' | 'warn' | 'expired';
 
+// Balls by value, with the running number of the first one to identify them.
+export interface BallRow {
+  first: number;
+  balls: number[];
+}
+
 export interface View {
   names: string[];
   scores: number[];
   striker: number;            // -1 when nobody is at the table
   selected: number;           // tie: player selected as the winner, or -1
   preview: number;            // foul: player who receives the pending penalty, or -1
-  balls: number[];            // balls the striker potted with the last shot
+  shot_balls: BallRow;        // balls the striker potted with the current shot
+  history: BallRow[][];       // for each player, balls of the latest visits, newest first
   foul_title: string;         // foul awaiting confirmation, or empty
   foul_penalty: number;       // its penalty points, or 0
   phase: Phase;
@@ -47,6 +54,16 @@ interface Foul {
   penalty: number;
   min: number;
   time: boolean;              // time foul
+}
+
+function latest_visits(visits: number[][]): BallRow[] {
+  let first: number = 0;
+  const rows: BallRow[] = visits.map((balls) => {
+    const row: BallRow = { first, balls: [...balls] };
+    first += balls.length;
+    return row;
+  });
+  return rows.slice(-SHOW_VISITS).reverse();
 }
 
 const SAVE_VERSION: number = 1;
@@ -680,7 +697,8 @@ export class Controller {
       striker: playing ? m.striker : -1,
       selected: m.phase === 'tie' ? this.tie_choice : -1,
       preview,
-      balls: m.phase === 'play' ? [...m.balls] : [],
+      shot_balls: { first: m.visits[m.striker].reduce((n, row) => n + row.length, 0), balls: [...m.balls] },
+      history: m.visits.map(latest_visits),
       foul_title: this.pending_foul?.title ?? '',
       foul_penalty: this.pending_foul?.penalty ?? 0,
       phase: m.phase,

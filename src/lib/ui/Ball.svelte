@@ -19,7 +19,7 @@
     height: 1em;
     border-radius: 50%;
     /* Light rim: green and black must stand out from the panel */
-    border: 0.04em solid rgba(255, 255, 255, 0.75);
+    border: max(1px, 0.012em) solid rgba(255, 255, 255, 0.7);
     box-sizing: border-box;
     background: radial-gradient(circle at 34% 28%, #fff 0 7%, color-mix(in srgb, var(--color) 70%, #fff) 16%, var(--color) 45%, color-mix(in srgb, var(--color) 60%, #000) 100%);
   }
