@@ -170,6 +170,10 @@ export class Controller {
   // Direct operations, also used by touch input
 
   set_striker(pid: number): boolean {
+    if (pid === this.match.striker && this.match.turn_passed) {
+      this.match.keep_striker();
+      return true;
+    }
     if (!this.match.can_set_striker(pid))
       return false;
     this.push();
@@ -247,13 +251,13 @@ export class Controller {
   }
 
   // Foul on the last shot, also while the balls are still running.
-  start_foul(now: number, penalty: number = MIN_FOUL_POINTS): boolean {
+  start_foul(now: number): boolean {
     if (this.match.last_shooter < 0)
       return false;
     return this.open_foul({
       title: 'Foul',
       pid: 1 - this.match.last_shooter,
-      penalty: Math.max(MIN_FOUL_POINTS, penalty),
+      penalty: MIN_FOUL_POINTS,
       min: MIN_FOUL_POINTS,
       time: false,
     }, now);
@@ -283,15 +287,13 @@ export class Controller {
   }
 
   // Points right after the turn was passed are a pot by the player who shot.
-  // If the marker selected the incoming player by hand, they are a foul.
-  private enter_points(points: number, now: number): boolean {
+  // Otherwise they are for the player at the table. Never a foul.
+  private enter_points(points: number): boolean {
     if (this.match.phase === 'play' && this.match.turn_passed) {
       this.push();
       this.match.late_pot(points);
       return true;
     }
-    if (this.match.incoming)
-      return this.start_foul(now, points);
     return this.add_points(points);
   }
 
@@ -481,7 +483,7 @@ export class Controller {
 
     const points: number = add_points(action);
     if (points) {
-      changed = this.enter_points(points, now);
+      changed = this.enter_points(points);
       if (changed)
         this.save();
       return changed;
@@ -501,7 +503,7 @@ export class Controller {
       break;
     }
     case Action.UP:
-      changed = this.enter_points(1, now);
+      changed = this.enter_points(1);
       break;
     case Action.DOWN:
       changed = this.add_points(-1);

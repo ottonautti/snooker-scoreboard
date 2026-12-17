@@ -399,12 +399,28 @@ describe('Controller', () => {
     expect(c.view(3 * S).scores).toEqual([8, 0]);
     c.dispatch(Action.UNDO, 3 * S);
     expect(c.view(3 * S).scores).toEqual([1, 0]);
-    // After a foul: select the opponent and give the penalty
-    c.dispatch(Action.RIGHT, 4 * S);
+  });
+
+  it('points for a player selected by hand are theirs and never a foul', () => {
+    const c = started();
+    c.dispatch(Action.RIGHT, 4 * S);      // Ann shot, Bob selected by hand
+    c.dispatch(Action.UP, 4 * S);
     c.dispatch(Action.ADD_4, 4 * S);
-    c.dispatch(Action.ENTER, 4 * S);
-    expect(c.view(4 * S).banner).toBe('Ball in hand');
-    expect(c.view(4 * S).scores).toEqual([1, 4]);
+    let v = c.view(4 * S);
+    expect(v.scores).toEqual([0, 5]);
+    expect(v.striker).toBe(1);
+    expect(v.foul_title).toBe('');
+    expect(v.banner).toBe('');
+
+    // Also if the turn had already passed to them
+    const d = started();
+    shot(d, 3 * S);
+    d.dispatch(Action.RIGHT, 6 * S);
+    d.dispatch(Action.UP, 6 * S);
+    v = d.view(6 * S);
+    expect(v.scores).toEqual([0, 1]);
+    expect(v.striker).toBe(1);
+    expect(v.foul_title).toBe('');
   });
 
   it('other keys do nothing outside a time foul', () => {

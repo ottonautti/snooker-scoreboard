@@ -40,25 +40,21 @@ describe('Match', () => {
     expect(m.breaker).toBe(0);
   });
 
-  it('points before the first shot of the turn are a foul: ball in hand', () => {
+  it('foul: ball in hand until the next shot', () => {
     const m = playing();
-    m.set_striker(1);
-    for (let i = 0; i < 4; i++)
-      m.add(1);
+    m.foul(1, 4);
+    expect(m.striker).toBe(1);
     expect(m.ball_in_hand).toBe(true);
     m.shot_played();
     expect(m.ball_in_hand).toBe(false);
     m.add(1);
-    expect(m.ball_in_hand).toBe(false);
     expect(m.scores).toEqual([0, 5]);
   });
 
-  it('no ball in hand on a plain change of striker or a corrected mistake', () => {
+  it('no ball in hand after points for a player selected by hand', () => {
     const m = playing();
     m.set_striker(1);
-    expect(m.ball_in_hand).toBe(false);
     m.add(1);
-    m.add(-1);
     expect(m.ball_in_hand).toBe(false);
   });
 
