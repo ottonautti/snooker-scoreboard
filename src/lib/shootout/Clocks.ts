@@ -53,6 +53,8 @@ export class Clocks {
   paused: boolean = false;
   shot_state: ShotState = 'idle';
   shot_limit: number = 0;
+  // The marker cancelled the time foul for the current shot clock.
+  foul_waived: boolean = false;
   private frame: Stopwatch = new Stopwatch();
   private shot: Stopwatch = new Stopwatch();
 
@@ -72,6 +74,15 @@ export class Clocks {
 
   frame_remaining(now: number): number {
     return FRAME_MS - this.frame_elapsed(now);
+  }
+
+  // Override by the marker.
+  set_frame_remaining(ms: number, now: number): void {
+    const running: boolean = this.frame.running;
+    this.frame.reset();
+    this.frame.acc = FRAME_MS - Math.min(FRAME_MS, Math.max(0, ms));
+    if (running)
+      this.frame.start(now);
   }
 
   is_time_up(now: number): boolean {
@@ -108,6 +119,7 @@ export class Clocks {
       this.frame.start(now);
     }
     this.shot.reset();
+    this.foul_waived = false;
     this.shot_state = 'in_play';
   }
 
@@ -129,6 +141,7 @@ export class Clocks {
 
   private _start_shot(now: number): void {
     this.shot.reset();
+    this.foul_waived = false;
     if (this.is_time_up(now)) {
       // No more shots after the hooter.
       this.shot_state = 'idle';
@@ -144,6 +157,10 @@ export class Clocks {
     if (this.shot_state !== 'counting')
       return null;
     return this.shot_limit - this.shot.read(now);
+  }
+
+  is_shot_expired(now: number): boolean {
+    return this.shot_state === 'counting' && this.shot_remaining(now) <= 0;
   }
 
   // Pause both clocks, e.g. for a stoppage.

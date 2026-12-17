@@ -21,6 +21,10 @@ export const MAX_ADD_POINTS: number = 7;
 // A shot button hold shorter than this is an accidental tap and is ignored.
 export const TAP_GUARD_MS: number = 500;
 
+// Keys are ignored this long after the shot clock runs out, so that a press
+// meant for the shot does not confirm the time foul.
+export const TIME_FOUL_GUARD_MS: number = 500;
+
 // Display warnings.
 export const SHOT_WARN_MS: number = 5 * 1000;
 export const FRAME_WARN_MS: number = 60 * 1000;

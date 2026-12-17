@@ -47,20 +47,20 @@
   }
 
   // All input ends up here. Returns true if the key was consumed.
-  function on_action(action: Action | null): boolean {
+  function on_action(action: Action, repeat: boolean = false): boolean {
     if (page !== 'board')
       return false;
 
-    // A pending time foul takes every key: up/down adjust, Esc cancels,
-    // anything else confirms.
-    if (controller.time_foul_pending && !show_menu) {
-      if (action !== null)
+    // Setting the frame clock and a pending time foul take every key,
+    // including Esc. Holding an arrow runs the clock setting.
+    if ((controller.clock_editing || controller.time_foul_pending) && !show_menu && !show_help) {
+      if (!repeat || (controller.clock_editing && action !== Action.ENTER))
         update(controller.dispatch(action, Date.now()));
       return true;
     }
 
     if (show_help) {
-      if (action !== null && action !== Action.SHOT_UP)
+      if (!repeat && action !== Action.SHOT_UP)
         show_help = false;
       return true;
     }
@@ -69,9 +69,10 @@
     if (show_menu)
       return false;
 
-    // Key repeat
-    if (action === null)
-      return true;
+    // Holding a key, e.g. Space for the shot: swallow the repeats. Unbound keys
+    // keep their default behaviour.
+    if (repeat)
+      return action !== Action.OTHER;
 
     switch (action) {
     case Action.MENU:
@@ -110,6 +111,8 @@
       { label: controller.clocks.paused ? 'Resume clocks' : 'Pause clocks',
         enabled: controller.clocks.can_pause() || controller.clocks.paused,
         action: () => update(controller.dispatch(Action.PAUSE, Date.now())) },
+      { label: 'Set frame clock', enabled: controller.can_edit_clock(),
+        action: () => update(controller.start_clock_edit(Date.now())) },
       { label: 'End frame now', enabled: controller.match.can_end_frame(),
         action: () => update(controller.end_frame_now(Date.now())) },
       { label: 'New match', enabled: true, action: goto_setup },
@@ -120,7 +123,7 @@
 
   onMount(() => {
     const detach = attach_keyboard(window, on_action);
-    const timer = setInterval(() => now = Date.now(), 100);
+    const timer = setInterval(() => update(controller.tick(Date.now())), 100);
 
     return () => {
       detach();

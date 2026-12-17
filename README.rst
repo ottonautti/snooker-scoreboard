@@ -43,14 +43,18 @@ Space (hold)       Hold when the cue ball is struck, release when the table is
                    ball: select winner.
 ↑ / ↓              Add or remove a point for the player at the table.
 1 – 7              Add that many points for the player at the table.
-T                  Time foul: the board previews the opponent's score with a
-                   5 point penalty. ↑ / ↓ adjust it (5 to 7, for the value of
+T                  Time foul. Starts by itself when the shot clock runs out:
+                   5 points are added to the opponent's score, in yellow. ↑ / ↓ adjust it (5 to 7, for the value of
                    the ball on), any other key confirms, Esc cancels. The
                    opponent then comes to the table with ball in hand.
 Enter              After time up: end the frame. Blue ball: confirm winner.
 Z / Y              Undo / redo scores and turns. The clocks are never rewound.
 P                  Pause / resume both clocks.
-Esc                Menu: pause, end frame now, new match, full screen.
+C                  Set the frame clock, also after time up. Both clocks stop;
+                   ↑ / ↓ change seconds (hold to run), ← / → minutes. Enter
+                   applies, Esc cancels, and the clocks resume.
+Esc                Menu: pause, set frame clock, end frame now, new match,
+                   full screen.
 ?                  Key help.
 =================  ===========================================================
 

@@ -144,7 +144,6 @@ describe('Controller', () => {
     expect(c.view(12 * S).shot_level).toBe('warn');
     const v = c.view(17 * S);
     expect(v.shot_level).toBe('expired');
-    expect(v.banner).toBe('Time foul');
     c.dispatch(Action.TIME_FOUL, 18 * S);
     c.dispatch(Action.OTHER, 18 * S);
     const w = c.view(18 * S);
@@ -159,7 +158,8 @@ describe('Controller', () => {
     c.dispatch(Action.UP, 3 * S);
     c.dispatch(Action.TIME_FOUL, 20 * S);
     let v = c.view(20 * S);
-    expect(v.banner).toBe('Time foul +5');
+    expect(v.foul_penalty).toBe(5);
+    expect(v.shot_text).toBe('0');
     expect(v.scores).toEqual([1, 5]);
     expect(v.preview).toBe(1);
     expect(v.striker).toBe(0);
@@ -168,13 +168,13 @@ describe('Controller', () => {
     c.dispatch(Action.UP, 20 * S);
     c.dispatch(Action.UP, 20 * S);
     c.dispatch(Action.UP, 20 * S);
-    expect(c.view(20 * S).banner).toBe('Time foul +7');
+    expect(c.view(20 * S).foul_penalty).toBe(7);
     // Esc cancels
     c.dispatch(Action.MENU, 21 * S);
     v = c.view(21 * S);
     expect(v.scores).toEqual([1, 0]);
     expect(v.preview).toBe(-1);
-    expect(v.banner).toBe('Time foul');
+    expect(v.foul_penalty).toBe(0);
     // Any key, even one with a meaning of its own, only confirms
     c.dispatch(Action.TIME_FOUL, 22 * S);
     c.dispatch(Action.UP, 22 * S);
@@ -186,6 +186,99 @@ describe('Controller', () => {
     expect(v.shot_text).toBe('15');
     c.dispatch(Action.UNDO, 23 * S);
     expect(c.view(23 * S).scores).toEqual([1, 0]);
+  });
+
+  it('time foul starts by itself when the shot clock runs out', () => {
+    const c = started();
+    expect(c.tick(17 * S - 1)).toBe(false);
+    expect(c.tick(17 * S)).toBe(true);
+    expect(c.view(17 * S).scores).toEqual([0, 5]);
+    expect(c.view(17 * S).preview).toBe(1);
+    // A late press of the shot button does not confirm it
+    c.dispatch(Action.SHOT_DOWN, 17 * S + 200);
+    c.dispatch(Action.UP, 17 * S + 300);
+    expect(c.view(17 * S + 300).foul_penalty).toBe(5);
+    expect(c.view(17 * S + 300).striker).toBe(0);
+    c.dispatch(Action.ENTER, 18 * S);
+    const v = c.view(18 * S);
+    expect(v.scores).toEqual([0, 5]);
+    expect(v.striker).toBe(1);
+    expect(v.foul_penalty).toBe(0);
+    expect(v.shot_text).toBe('15');
+  });
+
+  it('a cancelled time foul does not start again until the next shot clock', () => {
+    const c = started();
+    c.tick(17 * S);
+    c.dispatch(Action.MENU, 17 * S + 100);
+    expect(c.tick(18 * S)).toBe(false);
+    expect(c.view(18 * S).scores).toEqual([0, 0]);
+    shot(c, 19 * S);
+    expect(c.tick(36 * S)).toBe(true);
+  });
+
+  it('a time foul before the hooter counts when confirmed after it', () => {
+    const c = started();
+    shot(c, 10 * MIN - 13 * S);          // 10 s shot clock ends at 9:59
+    expect(c.tick(10 * MIN - S)).toBe(true);
+    c.dispatch(Action.ENTER, 10 * MIN + S);
+    const v = c.view(10 * MIN + S);
+    expect(v.scores).toEqual([5, 0]);
+    expect(v.phase).toBe('play');
+    expect(v.banner).toBe('Time up');
+  });
+
+  it('frame clock override: both clocks stop, Enter applies and resumes', () => {
+    const c = started();
+    c.dispatch(Action.SET_CLOCK, 7 * S);
+    expect(c.view(MIN).frame_text).toBe('9:53');
+    expect(c.view(MIN).shot_text).toBe('10');
+    c.dispatch(Action.LEFT, MIN);
+    c.dispatch(Action.LEFT, MIN);
+    c.dispatch(Action.UP, MIN);
+    c.dispatch(Action.PAUSE, MIN);        // ignored
+    expect(c.view(MIN).frame_text).toBe('7:54');
+    c.dispatch(Action.ENTER, MIN);
+    const v = c.view(MIN + 4 * S);
+    expect(v.frame_text).toBe('7:50');
+    expect(v.shot_text).toBe('6');
+    expect(v.striker).toBe(0);
+    expect(v.scores).toEqual([0, 0]);
+  });
+
+  it('frame clock override: cancel, limits, and before the break-off', () => {
+    const c = started();
+    c.dispatch(Action.SET_CLOCK, 7 * S);
+    c.dispatch(Action.RIGHT, 8 * S);
+    expect(c.view(8 * S).frame_text).toBe('10:00');
+    c.dispatch(Action.MENU, 9 * S);
+    expect(c.view(10 * S).frame_text).toBe('9:52');
+
+    const d = new Controller();
+    d.new_match(['Ann', 'Bob'], 0);
+    d.dispatch(Action.SET_CLOCK, 0);
+    d.dispatch(Action.LEFT, 0);
+    d.dispatch(Action.ENTER, 0);
+    expect(d.view(MIN).frame_text).toBe('9:00');
+    shot(d, MIN);
+    expect(d.view(MIN + 2 * S).frame_text).toBe('8:58');
+  });
+
+  it('frame clock override: more time after time up, stays paused if paused', () => {
+    const c = started();
+    c.dispatch(Action.SHOT_DOWN, 9 * MIN);
+    c.dispatch(Action.SHOT_UP, 11 * MIN);
+    c.dispatch(Action.SET_CLOCK, 11 * MIN);
+    c.dispatch(Action.RIGHT, 11 * MIN);
+    c.dispatch(Action.ENTER, 11 * MIN);
+    expect(c.view(11 * MIN).time_up).toBe(false);
+    shot(c, 11 * MIN);
+    expect(c.view(11 * MIN + 2 * S).shot_text).toBe('10');
+    c.dispatch(Action.PAUSE, 11 * MIN + 2 * S);
+    c.dispatch(Action.SET_CLOCK, 11 * MIN + 3 * S);
+    c.dispatch(Action.ENTER, 11 * MIN + 3 * S);
+    expect(c.view(12 * MIN).banner).toBe('Paused');
+    expect(c.view(12 * MIN).frame_text).toBe('0:58');
   });
 
   it('number keys add that many points to the striker in one step', () => {

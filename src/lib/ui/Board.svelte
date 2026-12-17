@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Full-screen scoreboard, built to be read from several meters away. -->
 <script lang='ts'>
+  import { KEY_HELP } from '../input/keyboard.ts';
   import type { View } from '../shootout/Controller.ts';
 
   interface Props {
@@ -53,7 +54,10 @@
 
   <div class='center' onpointerdown={shot_down} onpointerup={shot_up} onpointercancel={shot_up} onpointerleave={shot_up}>
     <div class='frame-clock level-{view.frame_level}'>{view.frame_text}</div>
-    <div class='shot shot-{view.shot_level}'>
+    {#if view.foul_penalty}
+      <div class='time-foul'>Time<br>foul</div>
+    {/if}
+    <div class='shot shot-{view.shot_level}' class:small={view.foul_penalty > 0}>
       <div class='shot-clock'>{view.shot_level === 'held' ? '•' : view.shot_text}</div>
       <div class='shot-bar'><div style='width: {view.shot_fraction * 100}%'></div></div>
     </div>
@@ -61,6 +65,11 @@
 
   <div class='banner level-{view.banner_level}'>{view.banner}</div>
   <div class='hint'>{view.hint}</div>
+  <div class='keys'>
+    {#each KEY_HELP as k}
+      <span><kbd>{k.label}</kbd> {k.short}</span>
+    {/each}
+  </div>
 </div>
 
 <style>
@@ -69,7 +78,7 @@
     inset: 0;
     display: grid;
     grid-template-columns: 1fr 0.9fr 1fr;
-    grid-template-rows: 1fr auto auto;
+    grid-template-rows: 1fr auto auto auto;
     background: #000;
     color: #fff;
     font-weight: 700;
@@ -138,7 +147,7 @@
   }
 
   .score.preview {
-    color: #ff2a2a;
+    color: #ffe100;
   }
 
   /* Clocks */
@@ -204,7 +213,20 @@
 
   .shot-expired {
     color: #ff2a2a;
-    animation: blink 0.6s steps(1) infinite;
+  }
+
+  .shot-expired .shot-bar {
+    visibility: hidden;
+  }
+
+  .small .shot-clock {
+    font-size: min(13vw, 28vh);
+  }
+
+  .time-foul {
+    font-size: min(8.5vw, 16vh);
+    line-height: 1;
+    color: #ff2a2a;
   }
 
   /* Banner and hint for the marker */
@@ -226,6 +248,34 @@
     font-weight: 400;
   }
 
+  /* All key bindings, always visible to the marker at the laptop */
+
+  .keys {
+    grid-column: 1 / 4;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4vh 1.4vw;
+    padding: 0.8vh 1vw 1.2vh;
+    font-size: max(11px, min(1.05vw, 2vh));
+    font-weight: 400;
+    text-transform: none;
+    color: #999;
+  }
+
+  .keys span {
+    white-space: nowrap;
+  }
+
+  kbd {
+    font: inherit;
+    font-weight: 700;
+    color: #fff;
+    border: 1px solid #666;
+    border-radius: 0.3em;
+    padding: 0 0.4em;
+  }
+
   .level-warn {
     color: #ffb000;
   }
@@ -234,17 +284,15 @@
     color: #ff2a2a;
   }
 
+  .level-edit {
+    color: #ffe100;
+  }
+
   .banner.level-ok {
     color: #2fe07a;
   }
 
   .paused .center {
     opacity: 0.35;
-  }
-
-  @keyframes blink {
-    50% {
-      opacity: 0.15;
-    }
   }
 </style>

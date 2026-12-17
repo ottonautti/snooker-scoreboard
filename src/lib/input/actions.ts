@@ -22,6 +22,7 @@ export enum Action {
   UNDO = 'undo',
   REDO = 'redo',
   PAUSE = 'pause',
+  SET_CLOCK = 'set-clock',     // override the frame clock: arrows adjust, enter applies, menu cancels
   MENU = 'menu',               // time foul: cancel
   HELP = 'help',
   OTHER = 'other',             // any other key; time foul: confirm

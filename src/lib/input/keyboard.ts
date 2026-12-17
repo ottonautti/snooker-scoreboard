@@ -20,6 +20,7 @@ const BINDINGS: Binding[] = [
   { keys: ['z', 'Z'], action: Action.UNDO },
   { keys: ['y', 'Y'], action: Action.REDO },
   { keys: ['p', 'P'], action: Action.PAUSE },
+  { keys: ['c', 'C'], action: Action.SET_CLOCK },
   { keys: ['Escape'], action: Action.MENU },
   { keys: ['?', 'h', 'H'], action: Action.HELP },
 ];
@@ -27,18 +28,19 @@ const BINDINGS: Binding[] = [
 for (let n = 1; n <= MAX_ADD_POINTS; n++)
   BINDINGS.push({ keys: [`${n}`], action: add_action(n) });
 
-// For the help screen.
-export const KEY_HELP: { label: string, help: string }[] = [
-  { label: 'Space', help: 'Hold while the shot is played; release to reset the shot clock and switch player (taps under 0.5 s are ignored)' },
-  { label: '← / →', help: 'Left / right player to the table, e.g. back after a pot — before the break-off: who breaks — tie: select winner' },
-  { label: '↑ / ↓', help: 'Striker +1 / −1' },
-  { label: `1 – ${MAX_ADD_POINTS}`, help: 'Striker + that many points' },
-  { label: 'T', help: 'Time foul: ↑ / ↓ adjust the penalty, any other key confirms, Esc cancels' },
-  { label: 'Enter', help: 'After time up: end frame — tie: confirm winner' },
-  { label: 'Z / Y', help: 'Undo / redo' },
-  { label: 'P', help: 'Pause / resume clocks' },
-  { label: 'Esc', help: 'Menu' },
-  { label: '?', help: 'This help' },
+// For the key strip on the board (short) and the help screen.
+export const KEY_HELP: { label: string, short: string, help: string }[] = [
+  { label: 'Space', short: 'hold: shot, release: next player', help: 'Hold while the shot is played; release to reset the shot clock and switch player (taps under 0.5 s are ignored)' },
+  { label: '← / →', short: 'player', help: 'Left / right player to the table, e.g. back after a pot — before the break-off: who breaks — tie: select winner' },
+  { label: '↑ / ↓', short: '±1', help: 'Striker +1 / −1' },
+  { label: `1 – ${MAX_ADD_POINTS}`, short: 'add points', help: 'Striker + that many points' },
+  { label: 'T', short: 'time foul', help: 'Time foul (starts by itself when the shot clock runs out): ↑ / ↓ adjust the penalty, any other key confirms, Esc cancels' },
+  { label: 'Enter', short: 'end frame / confirm', help: 'After time up: end frame — tie: confirm winner' },
+  { label: 'Z / Y', short: 'undo / redo', help: 'Undo / redo' },
+  { label: 'P', short: 'pause', help: 'Pause / resume clocks' },
+  { label: 'C', short: 'set clock', help: 'Set the frame clock: ↑ / ↓ seconds, ← / → minutes, Enter applies, Esc cancels' },
+  { label: 'Esc', short: 'menu', help: 'Menu' },
+  { label: '?', short: 'help', help: 'This help' },
 ];
 
 const keymap: Map<string, Action> = new Map();
@@ -55,25 +57,19 @@ function ignored(key: string): boolean {
 // Translate key events to actions. The handler returns true if it consumed the
 // action; otherwise the key keeps its default behaviour (e.g. typing in a text
 // field, navigating a menu). Returns a function to detach.
-export function attach_keyboard(target: Window, handler: (action: Action | null) => boolean): () => void {
+export function attach_keyboard(target: Window, handler: (action: Action, repeat: boolean) => boolean): () => void {
   function keydown(event: KeyboardEvent): void {
     if (event.ctrlKey || event.altKey || event.metaKey || ignored(event.key))
       return;
     const action: Action = keymap.get(event.key) ?? Action.OTHER;
-    if (event.repeat) {
-      // Holding a key, e.g. Space for the shot: swallow the repeats.
-      if (handler(null))
-        event.preventDefault();
-      return;
-    }
-    if (handler(action))
+    if (handler(action, event.repeat))
       event.preventDefault();
   }
 
   function keyup(event: KeyboardEvent): void {
     if (event.key !== ' ')
       return;
-    if (handler(Action.SHOT_UP))
+    if (handler(Action.SHOT_UP, false))
       event.preventDefault();
   }
 
